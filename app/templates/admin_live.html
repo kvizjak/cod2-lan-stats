@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import copy, state %}
+{% block title %}Live{% endblock %}
+{% block refresh %}data-refresh{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>{% if over %}Tournament ended{% elif current %}Stage {{ current.number }} · {{ current.map }}{% else %}Live{% endif %}</h1>
+{% if current %}<p>Opened at {{ current.opened|clock }}</p>{% endif %}</div>
+
+{% if not stages %}
+<section class="narrow">
+  <h2>Before the first match</h2>
+  <ol class="steps">
+    <li class="{{ 'ok' if counts.players }}">Players open <strong>{{ app_url }}</strong> and choose a nickname. Registered: {{ counts.players }}</li>
+    <li class="{{ 'ok' if counts.teams >= 2 }}"><a href="/admin/teams">Create teams</a> and assign players. Teams: {{ counts.teams }}, players without a team: {{ counts.without_team }}</li>
+    <li><a href="/admin/servers">Check the servers</a> and <a href="/admin/settings">the map names</a></li>
+    <li><a href="/admin/schedule">Generate the schedule</a></li>
+  </ol>
+</section>
+{% else %}
+
+{% if current %}
+{% for m in current.matches %}
+<section class="card">
+  <div class="cardhead"><h2>{{ m.name_a }} <small>Allies</small> – {{ m.name_b }} <small>Axis</small></h2>{{ state(m) }}</div>
+  {% if m.state == 'preparing' %}
+    {% if m.automatic %}<p class="note">{{ m.setup or 'The app will set up this server in a moment.' }}</p>
+    <details {{ 'open' if m.setup and 'failed' in m.setup }}><summary>Set up by hand</summary>{% endif %}
+    <p>In the <strong>{{ m.server }}</strong> server window, enter these commands. Then mark the server ready.</p>
+    {{ copy('set g_password "' ~ m.password ~ '"') }}{{ copy('map ' ~ m.game_name) }}
+    <p class="quiet">Make sure that players from the previous match have left.</p>
+    <form method="post" action="/admin/match/{{ m.id }}/ready"><button {% if not m.automatic %}class="main"{% endif %}>Server is ready</button></form>
+    {% if m.automatic %}</details>{% endif %}
+  {% elif m.state in ('ready','live') %}
+    <p class="quiet">{{ m.server }} · {{ m.target }} · password {{ m.password }}</p>
+    {% if m.info.score and m.state == 'live' %}<p class="result">{{ m.info.score[0] }} : {{ m.info.score[1] }}</p>{% endif %}
+    {% if m.log is none %}<p class="quiet">No log file is set for this server, so enter the result by hand.</p>
+    {% elif m.log != 'Reading the log.' %}<p class="note bad">{{ m.log or 'The log has not been read yet.' }}</p>
+    {% else %}<p class="quiet">Reading the log. The result is saved automatically at the end of the map.</p>{% endif %}
+  {% elif m.state == 'problem' %}
+    <p class="note bad">The match has ended, but the result needs your attention. {{ m.note }}</p>
+    <p class="quiet">It is saved by itself once the players are linked. You can also enter it by hand.</p>
+  {% elif m.state == 'finished' %}
+    <p class="quiet">{{ 'Result from the game log.' if m.result_source == 'log' else 'Result entered by hand.' }}</p>
+    {% if m.info.differences %}<details><summary>Some numbers differ from the in-game totals</summary><ul>{% for n, stat, ours, game in m.info.differences %}<li>{{ n }}, {{ stat }}: app {{ ours }}, game {{ game }}</li>{% endfor %}</ul></details>{% endif %}
+  {% endif %}
+  {% if m.state in ('ready', 'live') %}{% for w in m.info.warnings %}<p class="note bad">{{ w }}</p>{% endfor %}{% endif %}
+  {% if m.info.playing and m.state == 'live' %}<p class="quiet">Playing: {{ m.info.playing|sort|join(', ') }}</p>{% endif %}
+  {% if m.state != 'void' and m.state != 'preparing' %}
+  <form method="post" action="/admin/match/{{ m.id }}/result" class="row scoreform">
+    <label>{{ m.name_a }} <input class="short" name="score_a" inputmode="numeric" pattern="[0-9]{1,2}" required value="{{ m.score_a if m.score_a is not none }}" autocomplete="off"></label>
+    <label>{{ m.name_b }} <input class="short" name="score_b" inputmode="numeric" pattern="[0-9]{1,2}" required value="{{ m.score_b if m.score_b is not none }}" autocomplete="off"></label>
+    <button {% if m.state != 'finished' %}class="main"{% endif %}>{{ 'Correct result' if m.state == 'finished' else 'Save result' }}</button>
+  </form>{% endif %}
+  {% for p in m.subs %}<form method="post" action="/admin/match/{{ m.id }}/unsubstitute" class="row"><input type="hidden" name="player_id" value="{{ p.id }}"><span>{{ p.nickname }} substitutes for {{ p.team }}</span><button>Remove</button></form>{% endfor %}
+  <details><summary>More actions</summary>
+    <form method="post" action="/admin/match/{{ m.id }}/substitute" class="row">
+      <label>Substitute <select name="player_id" required><option value="">Choose a player</option>{% for p in players %}<option value="{{ p.id }}">{{ p.nickname }}</option>{% endfor %}</select></label>
+      <label>plays for <select name="team_id"><option value="{{ m.team_a }}">{{ m.name_a }}</option><option value="{{ m.team_b }}">{{ m.name_b }}</option></select></label>
+      <button>Add</button></form>
+    <form method="post" action="/admin/match/{{ m.id }}/import" enctype="multipart/form-data" class="row"><label>Read the result from a log file <input type="file" name="file" accept=".log" required></label><button>Import</button></form>
+    {% if m.state not in ('finished','void','problem') %}
+    <form method="post" action="/admin/match/{{ m.id }}/server" class="row">
+      <label>Move to <select name="server_id">{% for s in servers if s.id != m.server_id %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label><button>Change server</button></form>{% endif %}
+    <div class="row">
+    {% if m.state in ('finished','void','problem') %}<form method="post" action="/admin/match/{{ m.id }}/replay" data-confirm="Delete this result and replay?"><button>Replay match</button></form>{% endif %}
+    {% if m.state != 'void' %}<form method="post" action="/admin/match/{{ m.id }}/void" data-confirm="Void this match?"><button>Void match</button></form>{% endif %}
+    </div>
+  </details>
+</section>
+{% endfor %}
+{% if current.resting %}<p>Rests: {{ current.resting|join(', ') }}</p>{% endif %}
+{% endif %}
+
+<section class="actions">
+{% if over %}
+  <p>The standings are final. <a href="/scoreboards">Scoreboards</a></p>
+  {% if ended and next_stage %}<form method="post" action="/admin/tournament/continue"><button>Continue the tournament</button></form>{% endif %}
+{% elif current and not current.done %}
+  <p class="quiet">Save all results of this stage to continue.</p>
+{% else %}
+  {% if next_stage and last_done and next_stage.leg != last_done.leg and not current %}
+  <p class="note">Leg {{ last_done.leg }} is complete. Leg {{ next_stage.leg }} would finish at about {{ (timing.legs|last).finish|clock }}. If that is too late, end the tournament here; the standings are fair.</p>{% endif %}
+  <div class="row">
+  {% if next_stage %}
+  <form method="post" action="/admin/stage/next"><input type="hidden" name="expected" value="{{ next_stage.number }}"><button class="main">{% if current %}Finish stage {{ current.number }} and open stage {{ next_stage.number }}{% else %}Open stage {{ next_stage.number }}{% endif %}</button></form>{% endif %}
+  {% if current %}<form method="post" action="/admin/stage/finish"><button {% if not next_stage %}class="main"{% endif %}>Finish stage {{ current.number }}{% if next_stage %} only{% endif %}</button></form>{% endif %}
+  {% if next_stage and (current or last_done) %}<form method="post" action="/admin/tournament/end" data-confirm="End the tournament now? You can continue it later."><button>End tournament here</button></form>{% endif %}
+  </div>
+  {% if next_stage %}<p class="quiet">Next: {{ next_stage.map }}. {% for m in next_stage.matches %}{{ m.name_a }} – {{ m.name_b }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% endif %}
+</section>
+
+{% if not over %}
+<section><h2>Time</h2>
+  <p>{{ timing.average }} minutes per stage ({{ 'average so far' if timing.measured else 'planned' }}).
+  {% for l in timing.legs %}{% if l.finish %}Leg {{ l.leg }} ends at about <strong>{{ l.finish|clock }}</strong>. {% endif %}{% endfor %}</p></section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+* text=auto
+*.bat text eol=crlf
+*.log -text
+*.webp binary
+*.woff2 binary

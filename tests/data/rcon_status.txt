@@ -1,0 +1,6 @@
+]status
+map: mp_burgundy
+num score ping guid   name            lastmsg address               qport rate
+--- ----- ---- ------ --------------- ------- --------------------- ----- -----
+  0     0    1 1000000001 CERJENEBOJSEVIZ       0 192.168.88.98:28961     672 99999
+  1     0    3 -200000002 dado                  0 192.168.88.133:28960   1052 99999

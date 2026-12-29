@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Players{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Players</h1><p>{{ players|length }} registered</p></div>
+<p class="quiet">Changes are saved when you leave a field. To move a player to another PC, clear the address from the old entry and enter the new one. The new PC shows its address on the registration page.</p>
+{% if players %}
+<div class="scroll"><table class="edit"><thead><tr><th>Nickname</th><th>PC address</th><th>Skill</th><th>Team</th><th></th></tr></thead><tbody>
+{% for p in players %}{% set f = 'p' ~ p.id %}<tr>
+  <td><input form="{{ f }}" name="nickname" aria-label="Nickname" value="{{ p.nickname }}" maxlength="20" required></td>
+  <td><input form="{{ f }}" name="ip" aria-label="PC address" value="{{ p.ip or '' }}" placeholder="not linked" class="ip"></td>
+  <td><select form="{{ f }}" name="skill" aria-label="Skill">{% for i in range(1,6) %}<option {{ 'selected' if p.skill == i }}>{{ i }}</option>{% endfor %}</select></td>
+  <td><select form="{{ f }}" name="team_id" aria-label="Team"><option value="0">No team</option>{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if p.team_id == t.id }}>{{ t.name }}</option>{% endfor %}</select></td>
+  <td class="row"><form id="{{ f }}" method="post" action="/admin/players/{{ p.id }}/save" data-autosave><button>Save</button></form>
+    <form method="post" action="/admin/players/{{ p.id }}/delete" data-confirm="Remove {{ p.nickname }}?"><button>Remove</button></form></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+<section><h2>Games seen on the servers</h2>
+<p class="quiet">The app links each game to a player by PC address, using RCON. Link the rest here; statistics are added at once, also for earlier matches. A player can have more than one game, for example after changing PC.</p>
+{% if devices %}<div class="scroll"><table class="edit"><thead><tr><th>Name in the game</th><th>PC address</th><th>Player</th></tr></thead><tbody>
+{% for d in devices %}<tr><td>{{ d.name }}{% if not d.player_id %} <span class="state problem">Not linked</span>{% endif %}</td><td>{{ d.ip or 'unknown' }}{% if d.other %} <small>registered to {{ d.other }}</small>{% endif %}</td>
+<td><form method="post" action="/admin/devices/link" class="row"><input type="hidden" name="hwid" value="{{ d.hwid }}">
+<select name="player_id" aria-label="Player for {{ d.name }}"><option value="0">Not linked</option>{% for p in players %}<option value="{{ p.id }}" {{ 'selected' if p.id == d.player_id or (not d.player_id and p.nick_key == d.name|lower) }}>{{ p.nickname }}</option>{% endfor %}</select><button>{{ 'Change' if d.player_id else 'Link' }}</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="quiet">None yet. They appear when players join a server whose log the app reads.</p>{% endif %}</section>
+<section><h2>Add a player by hand</h2>
+<form method="post" action="/admin/players/add" class="row"><label>Nickname <input name="nickname" maxlength="20" required></label><label>PC address (optional) <input name="ip" class="ip" placeholder="192.168.1.20"></label><button>Add player</button></form></section>
+{% endblock %}

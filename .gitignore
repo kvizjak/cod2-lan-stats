@@ -1,0 +1,10 @@
+# Private: players, results, admin password hash and RCON passwords
+/data/
+# Real server logs with players' hardware IDs and addresses
+/samples/
+# Created on each PC
+.venv/
+__pycache__/
+.pytest_cache/
+# Local backups
+*.zip

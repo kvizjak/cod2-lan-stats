@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Teams{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Teams</h1></div>
+{% macro picker(p, team_id) %}<form method="post" action="/admin/teams/assign" class="row member"><input type="hidden" name="player_id" value="{{ p.id }}">
+<span>{{ p.nickname }}</span><span class="skill" title="Skill">{{ p.skill }}</span>
+<select name="team_id" aria-label="Team for {{ p.nickname }}" data-submit><option value="0">No team</option>{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == team_id }}>{{ t.name }}</option>{% endfor %}</select><noscript><button>Move</button></noscript></form>{% endmacro %}
+<section class="card"><div class="cardhead"><h2>Without a team</h2><span class="quiet">{{ free|length }}</span></div>
+{% if free %}<div class="pool">{% for p in free %}{{ picker(p, 0) }}{% endfor %}</div>{% else %}<p class="quiet">Every player has a team.</p>{% endif %}</section>
+<div class="teams">
+{% for t in teams %}
+<section class="card"><div class="cardhead"><h2>{{ t.name }}</h2></div>
+  <p class="totals"><strong>{{ t.total }}</strong> skill total <strong>{{ '%.1f'|format(t.average) }}</strong> average <strong>{{ t.members|length }}</strong> players</p>
+  {% for p in t.members %}{{ picker(p, t.id) }}{% endfor %}
+  <details><summary>Rename{{ '' if scheduled else ' or delete' }}</summary><form method="post" action="/admin/teams/{{ t.id }}/rename" class="row"><input name="name" aria-label="Team name" value="{{ t.name }}" maxlength="24" required><button>Rename</button></form>
+  {% if not scheduled %}<form method="post" action="/admin/teams/{{ t.id }}/delete" data-confirm="Delete {{ t.name }}?"><button>Delete team</button></form>{% endif %}</details>
+</section>{% endfor %}
+</div>
+{% if scheduled %}<p class="quiet">Teams cannot be added or deleted while there is a schedule. Players can still be moved.</p>
+{% else %}<section><h2>Add a team</h2><form method="post" action="/admin/teams/add" class="row"><label>Team name <input name="name" maxlength="24" required></label><button class="main">Add team</button></form></section>{% endif %}
+{% endblock %}

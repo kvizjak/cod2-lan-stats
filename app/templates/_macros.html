@@ -1,0 +1,10 @@
+{% macro copy(text, label='Copy') %}
+<div class="copy"><code>{{ text }}</code><button type="button" data-copy="{{ text }}">{{ label }}</button></div>
+{% endmacro %}
+
+{% macro state(m) %}
+{% set names = {'planned':'Planned','preparing':'Setting up server','ready':'Ready to join','live':'Live','finished':'Finished','problem':'Problem','void':'Void'} %}
+<span class="state {{ m.state }}">{{ names[m.state] }}</span>
+{% endmacro %}
+
+{% macro score(m) %}{% if m.state == 'finished' %}{{ m.score_a }} : {{ m.score_b }}{% elif m.state == 'void' %}void{% else %}–{% endif %}{% endmacro %}

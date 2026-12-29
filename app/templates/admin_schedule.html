@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import state %}
+{% block title %}Schedule{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Schedule</h1></div>
+{% if not started %}
+<section class="card">
+  {% if teams|length >= 2 %}
+  <p>{{ teams|length }} teams in a double round robin: <strong>{{ size.matches }} matches in {{ size.stages }} stages</strong>, using {{ size.servers }} server{{ 's' if size.servers != 1 }} at once. About {{ '%.1f'|format(size.hours) }} hours.</p>
+  {% if teams|length > 6 %}<p class="note bad">More than 6 teams will probably not fit into 6–7 hours.</p>{% endif %}
+  <form method="post" action="/admin/schedule/generate" class="row" {% if stages %}data-confirm="Replace the current schedule and all edits?"{% endif %}>
+    <label>Format <select name="legs"><option value="2">Double round robin</option><option value="1">Single round robin</option></select></label>
+    <button class="{{ '' if stages else 'main' }}">{{ 'Generate again' if stages else 'Generate schedule' }}</button></form>
+  {% if stages %}<form method="post" action="/admin/schedule/delete" data-confirm="Delete the schedule?"><button>Delete schedule</button></form>{% endif %}
+  {% else %}<p><a href="/admin/teams">Create at least two teams</a> to generate the schedule.</p>{% endif %}
+</section>{% endif %}
+{% for s in stages %}
+{% if loop.first or s.leg != stages[loop.index0-1].leg %}<h2>Leg {{ s.leg }}</h2>{% endif %}
+<section class="card">
+  {% if s.state == 'planned' %}
+  <form method="post" action="/admin/schedule/{{ s.id }}/save">
+    <div class="cardhead"><h3>Stage {{ s.number }}</h3><label>Map <select name="map_id">{% for m in maps %}<option value="{{ m.id }}" {{ 'selected' if m.id == s.map_id }}>{{ m.name }}</option>{% endfor %}</select></label></div>
+    {% for m in s.matches %}<div class="row"><input type="hidden" name="match_id" value="{{ m.id }}">
+      <label>Allies <select name="team_a">{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == m.team_a }}>{{ t.name }}</option>{% endfor %}</select></label>
+      <label>Axis <select name="team_b">{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == m.team_b }}>{{ t.name }}</option>{% endfor %}</select></label></div>{% endfor %}
+    <button>Save stage {{ s.number }}</button>
+  </form>
+  {% else %}
+  <div class="cardhead"><h3>Stage {{ s.number }} · {{ s.map }}</h3><span class="quiet">{{ s.opened|clock }}{% if s.finished %}–{{ s.finished|clock }}{% endif %}</span></div>
+  {% for m in s.matches %}
+    {% if s.state == 'finished' %}<form method="post" action="/admin/match/{{ m.id }}/result" class="row scoreform">
+      <label>{{ m.name_a }} <input class="short" name="score_a" inputmode="numeric" pattern="[0-9]{1,2}" required value="{{ m.score_a if m.score_a is not none }}"></label>
+      <label>{{ m.name_b }} <input class="short" name="score_b" inputmode="numeric" pattern="[0-9]{1,2}" required value="{{ m.score_b if m.score_b is not none }}"></label>
+      <button>Correct result</button>{{ state(m) if m.state == 'void' }}</form>
+    {% else %}<p>{{ m.name_a }} – {{ m.name_b }} {{ state(m) }}</p>{% endif %}
+  {% endfor %}
+  {% if s.state == 'open' %}<p><a href="/admin">Manage on the Live page</a></p>{% endif %}
+  {% endif %}
+  {% if s.resting %}<p class="quiet">Rests: {{ s.resting|join(', ') }}</p>{% endif %}
+</section>{% endfor %}
+{% endblock %}

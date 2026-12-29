@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · {{ event }}</title>
+<link rel="stylesheet" href="/static/style.css?v={{ version }}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f0a63a'/%3E%3Cpath d='M4 5h8M4 8h8M4 11h5' stroke='%231c2220' stroke-width='1.6'/%3E%3C/svg%3E">
+<script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l3 7.6 8 .5-6.200 5.100 2.100 7.900L12 17.700 5.100 22.100l2.100-7.900L1 9.100l8-.5z"/></svg>{{ event }}</a>
+  <nav aria-label="Main">
+    <a href="/" {% if path == '/' %}aria-current="page"{% endif %}>My team</a>
+    <a href="/scoreboards" {% if path == '/scoreboards' %}aria-current="page"{% endif %}>Scoreboards</a>
+    {% if admin %}<a href="/admin" {% if path.startswith('/admin') %}aria-current="page"{% endif %}>Admin</a>{% endif %}
+  </nav>
+</header>
+{% if admin and path.startswith('/admin') %}
+<nav class="sub" aria-label="Admin">
+  {% for url, label in [('/admin','Live'),('/admin/players','Players'),('/admin/teams','Teams'),('/admin/schedule','Schedule'),('/admin/servers','Servers'),('/admin/settings','Settings')] %}
+  <a href="{{ url }}" {% if path == url %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+<p class="flash {{ 'bad' if flash_error }}" id="flash" role="status" {{ 'hidden' if not flash }}>{{ flash }}</p>
+<p class="flash bad" id="offline" role="alert" hidden>No connection to the app. Trying again…</p>
+<main {% block refresh %}{% endblock %}>{% block main %}{% endblock %}</main>
+</body>
+</html>

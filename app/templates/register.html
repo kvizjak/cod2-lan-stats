@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Register{% endblock %}
+{% block main %}
+<section class="narrow">
+  <h1>Choose your nickname</h1>
+  <p>It is shown on the scoreboards and linked to this PC. You only do this once.</p>
+  {% if phone %}<p class="note bad">This looks like a phone or tablet. Register on the PC you will play on, otherwise your statistics cannot be linked to you.</p>
+  {% else %}<p class="note">Register on the PC you will play on, not on your phone.</p>{% endif %}
+  <form method="post" action="/nickname" class="stack">
+    <label>Nickname <input name="nickname" minlength="2" maxlength="20" required autofocus autocomplete="off"></label>
+    <button class="main">Save nickname</button>
+  </form>
+  <p class="quiet">This device: {{ ip }}. Already registered? Ask the admin to link this address to you.</p>
+</section>
+{% endblock %}

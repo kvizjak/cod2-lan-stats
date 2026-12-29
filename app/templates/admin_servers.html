@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Servers{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Servers</h1></div>
+<p class="quiet">Leave the address empty for servers on this PC ({{ host }}). Matches use the servers that are switched on, from the top. Switch the spare on only when you need it.</p>
+{% macro fields(s) %}<label>Name <input name="name" value="{{ s.name if s }}" maxlength="20" required></label>
+<label>Address <input name="address" class="ip" value="{{ s.address if s }}" placeholder="{{ host }}"></label>
+<label>Port <input name="port" type="number" min="1024" max="65535" value="{{ s.port if s }}" required></label>
+<label class="wide">Log file <input name="log_path" value="{{ s.log_path if s }}" placeholder="D:\CoD2\main\games_mp_1.log" spellcheck="false"></label>
+<label>RCON password <input name="rcon_password" type="password" autocomplete="new-password" placeholder="{{ 'saved' if s and s.rcon_password else 'not set' }}"></label>{% endmacro %}
+{% for s in servers %}<form method="post" action="/admin/servers/{{ s.id }}/save" class="card row" data-autosave>{{ fields(s) }}
+<label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if s.enabled }}> On</label><button>Save</button></form>
+<form method="post" action="/admin/servers/{{ s.id }}/test" class="row under"><button>Test {{ s.name }}</button><span class="quiet">{{ log_status.get(s.id, '') if s.log_path else 'No log file set' }}</span></form>{% endfor %}
+<p class="quiet">With a log file, results and statistics are saved automatically. With an RCON password, the app sets the match password and map, and recognises players by PC address. Changes are saved when you leave a field.</p>
+<section><h2>Add a server</h2><form method="post" action="/admin/servers/0/save" class="row">{{ fields(none) }}<button>Add server</button></form></section>
+{% endblock %}

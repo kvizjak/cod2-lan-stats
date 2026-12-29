@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Admin{% endblock %}
+{% block main %}
+<section class="narrow">
+{% if first and not local %}
+  <h1>Admin password not set</h1>
+  <p>Open <code>http://localhost:{{ request.url.port or 80 }}/admin</code> on the host PC and choose the password there. After that you can log in from any device.</p>
+{% else %}
+  <h1>{{ 'Choose the admin password' if first else 'Admin login' }}</h1>
+  {% if first %}<p>Use at least 6 characters. You need it to log in from other devices, such as your phone.</p>{% endif %}
+  <form method="post" action="/admin/login" class="stack">
+    <label>Password <input type="password" name="password" required autofocus {% if first %}minlength="6" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}></label>
+    <button class="main">{{ 'Save password' if first else 'Log in' }}</button>
+  </form>
+{% endif %}
+</section>
+{% endblock %}

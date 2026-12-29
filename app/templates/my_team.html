@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import copy, state %}
+{% set ready = current and current.state in ('ready','live') %}
+{% block title %}{{ '● Match ready' if ready else 'My team' }}{% endblock %}
+{% block refresh %}data-refresh{% endblock %}
+{% block main %}
+<div class="pagehead">
+  <h1>{{ player.team or player.nickname }}</h1>
+  {% if player.team %}<p>{{ player.nickname }}{% if place and place.played %} · position {{ place.position }}, {{ place.points }} points{% endif %}</p>{% endif %}
+</div>
+
+{% if over %}
+<section class="ticket idle"><h2>The tournament has ended</h2>
+  <p>{% if place %}{{ player.team }} finished in position {{ place.position }} with {{ place.points }} points. {% endif %}<a href="/scoreboards">See the final standings</a></p></section>
+{% elif current %}
+<section class="ticket {{ current.side|lower }} {{ '' if ready else 'waiting' }}">
+  <div class="tickethead">
+    <div>
+      <p class="kicker">Stage {{ current.stage }}{% if current.sub %} · you substitute for {{ current.own }}{% endif %}</p>
+      <h2>{{ current.map or 'Map not set' }}</h2>
+      <p class="versus">against <strong>{{ current.opponent }}</strong></p>
+    </div>
+    <p class="side"><span>Start as</span>{{ current.side }}</p>
+  </div>
+  {% if ready %}
+    {% if current.live %}<p class="result">{{ current.live[0] }} : {{ current.live[1] }}</p>{% endif %}
+    <p>Open the game console and paste this command:</p>
+    {{ copy('/password ' ~ current.password ~ '; connect ' ~ current.target, 'Copy command') }}
+    <details><summary>It doesn’t work?</summary>
+      <p>Enter these two commands one after the other:</p>
+      {{ copy('/password ' ~ current.password) }}{{ copy('/connect ' ~ current.target) }}
+    </details>
+    <p class="quiet">Server: {{ current.server }}</p>
+  {% elif current.state == 'finished' %}
+    <p class="result">{{ current.us }} : {{ current.them }}</p>
+    <p>{{ 'You won.' if current.us > current.them else 'You lost.' if current.us < current.them else 'Draw.' }} Waiting for the next stage.</p>
+  {% elif current.state == 'void' %}
+    <p>This match does not count. Waiting for the admin.</p>
+  {% else %}
+    <p>The server is being set up. The connect command will appear here.</p>
+  {% endif %}
+</section>
+{% elif not player.team %}
+<section class="ticket idle"><h2>Waiting for your team</h2><p>The admin has not assigned you to a team yet. This page updates by itself.</p></section>
+{% elif stage %}
+<section class="ticket idle"><h2>You rest this stage</h2><p>Stage {{ stage.number }} is being played. Your next match is below.</p></section>
+{% elif upcoming %}
+<section class="ticket idle"><h2>Waiting for the next stage</h2><p>The connect command will appear here when the admin opens stage {{ upcoming[0].stage }}.</p></section>
+{% else %}
+<section class="ticket idle"><h2>No matches yet</h2><p>Your matches appear here when the admin creates the schedule.</p></section>
+{% endif %}
+
+<div class="columns">
+  <section>
+    <h2>Upcoming matches</h2>
+    {% if upcoming %}
+    <table><thead><tr><th class="stageno">Stage</th><th>Against</th><th>Map</th></tr></thead><tbody>
+    {% for m in upcoming %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.opponent }}{% if m.sub %} <small>as substitute</small>{% endif %}</td><td>{{ m.map or '–' }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="quiet">None.</p>{% endif %}
+    {% if played %}
+    <h2>Results</h2>
+    <table><thead><tr><th class="stageno">Stage</th><th>Against</th><th>Map</th><th class="num">Score</th></tr></thead><tbody>
+    {% for m in played %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.opponent }}</td><td>{{ m.map or '–' }}</td>
+      <td class="num {{ 'win' if m.us > m.them else 'loss' if m.us < m.them }}">{{ m.us }} : {{ m.them }}</td></tr>{% endfor %}
+    </tbody></table>{% endif %}
+  </section>
+  <section>
+    {% if player.team %}
+    <h2>Players</h2>
+    <ul class="roster">{% for p in mates %}<li>{{ p.nickname }}{% if p.id == player.id %} <small>you</small>{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if not started %}
+    <details><summary>Change my nickname</summary>
+      <form method="post" action="/nickname" class="row"><input name="nickname" aria-label="New nickname" value="{{ player.nickname }}" minlength="2" maxlength="20" required><button>Save</button></form>
+      <p class="quiet">Possible until the first stage opens.</p>
+    </details>{% endif %}
+  </section>
+</div>
+{% endblock %}

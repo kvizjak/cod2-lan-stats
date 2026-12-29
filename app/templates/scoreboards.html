@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import score %}
+{% block title %}Scoreboards{% endblock %}
+{% block refresh %}data-refresh{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Scoreboards</h1>
+  <p>{% if over %}Final standings{% elif open_stage %}<span class="state preparing">Provisional</span> Stage {{ open_stage.number }} is being played{% elif stages %}Between stages{% else %}The tournament has not started{% endif %}</p></div>
+
+<section>
+  <h2>Teams</h2>
+  {% if table %}
+  <div class="scroll"><table class="standings">
+    <thead><tr><th class="num">#</th><th>Team</th><th class="num">Played</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th><th class="num">Rounds</th><th class="num">Diff.</th><th class="num">Points</th></tr></thead>
+    <tbody>{% for r in table %}<tr {% if r.position == 1 and r.played %}class="first"{% endif %}>
+      <td class="num">{{ r.position }}</td><td class="team">{{ r.name }}</td><td class="num">{{ r.played }}</td><td class="num">{{ r.won }}</td><td class="num">{{ r.drawn }}</td><td class="num">{{ r.lost }}</td>
+      <td class="num">{{ r.rf }}:{{ r.ra }}</td><td class="num">{{ '%+d'|format(r['diff']) if r['diff'] else 0 }}</td><td class="num points">{{ r.points }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="quiet">Teams with equal points are ordered by round difference, then points in their own matches, then rounds won.</p>
+  {% else %}<p class="quiet">Teams appear here when the admin creates them.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Top 10 players</h2>
+  {% if top %}
+  <div class="scroll"><table class="standings">
+    <thead><tr><th class="num">#</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Kills/round</th><th class="num">Plants</th><th class="num">Defuses</th><th class="num">Rounds</th><th class="num">Score</th></tr></thead>
+    <tbody>{% for p in top %}<tr {% if loop.first %}class="first"{% endif %}><td class="num">{{ loop.index }}</td><td class="team">{{ p.name }}</td><td>{{ p.team }}</td><td class="num">{{ p.kills }}</td><td class="num">{{ p.deaths }}</td><td class="num">{{ '%.2f'|format(p.kd) }}</td><td class="num">{{ '%.2f'|format(p.kpr) }}</td><td class="num">{{ p.plants }}</td><td class="num">{{ p.defuses }}</td><td class="num">{{ p.rounds }}</td><td class="num points">{{ '%.1f'|format(p.score) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="quiet">Score from 0 to 100: kills {{ weights.kills|int }}%, K/D {{ weights.kd|int }}%, kills per round {{ weights.kpr|int }}%, plants {{ weights.plants|int }}%, defuses {{ weights.defuses|int }}%, each compared with the best player. It can fall when someone else improves. Players need at least {{ minimum }}% of the most rounds played.</p>
+  {% else %}<p class="quiet">Player statistics appear after the first match that is read from the game log.</p>{% endif %}
+</section>
+
+{% if any_stats %}
+<section><h2>Top 5</h2>
+  <div class="medals">{% for c in categories %}<article class="medal"><h3><img src="/static/img/{{ c.key }}.webp" width="370" height="394" alt="{{ c.title }}"></h3>
+    {% if c.rows %}<table>{% for r in c.rows %}<tr><td>{{ r.name }} <small>{{ r.team }}</small></td><td class="num">{{ r.value }}</td></tr>{% endfor %}</table>{% else %}<p class="quiet none">None yet</p>{% endif %}</article>{% endfor %}</div>
+</section>{% endif %}
+
+{% if stages %}
+<section>
+  <h2>Matches</h2>
+  <div class="stages">
+  {% for s in stages if not (over and s.state == 'planned') %}
+    <article class="stage {{ s.state }}">
+      <h3>Stage {{ s.number }} <span>{{ s.map or '' }}</span></h3>
+      <table>{% for m in s.matches %}<tr><td>{{ m.name_a }}</td><td class="num">{{ score(m) }}</td><td class="right">{{ m.name_b }}</td></tr>{% endfor %}</table>
+      {% if s.resting %}<p class="quiet">Rests: {{ s.resting|join(', ') }}</p>{% endif %}
+    </article>
+  {% endfor %}
+  </div>
+</section>{% endif %}
+{% endblock %}

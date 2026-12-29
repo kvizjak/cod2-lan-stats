@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Settings</h1></div>
+<section><form method="post" action="/admin/settings/save" class="stack narrow">
+  <label>Event name <input name="event_name" value="{{ settings.event_name }}" maxlength="30" required></label>
+  <label>LAN address of this PC <input name="host_ip" class="ip" value="{{ settings.host_ip }}" placeholder="{{ detected }} (found automatically)"></label>
+  <p class="quiet">Connect commands use this address. Enter it only if the automatic one is wrong, for example because of a VPN.</p>
+  <label>Points for a win <input name="points_win" type="number" min="0" max="99" value="{{ settings.points_win }}" required></label>
+  <label>Points for a draw <input name="points_draw" type="number" min="0" max="99" value="{{ settings.points_draw }}" required></label>
+  <label>Planned minutes per stage <input name="stage_minutes" type="number" min="5" max="240" value="{{ settings.stage_minutes }}" required></label>
+  <h3>Player score</h3><p class="quiet">Weights in percent. They must add up to 100. Do not change them after the first match.</p>
+  <div class="row">{% for key, label in [('kills','Kills'),('kd','K/D'),('kpr','Kills per round'),('plants','Plants'),('defuses','Defuses')] %}<label>{{ label }} <input class="short" name="weight_{{ key }}" type="number" min="0" max="100" value="{{ settings['weight_' ~ key] }}" required></label>{% endfor %}</div>
+  <label>Minimum rounds for the top 10 (%) <input name="min_rounds" type="number" min="0" max="100" value="{{ settings.min_rounds }}" required></label>
+  <p class="quiet">Example: with 50, if the most active player has played 100 rounds, others need at least 50 to be listed. This keeps out players with a high K/D from one short match. Use 0 to list everyone.</p>
+  <button class="main">Save settings</button></form></section>
+<section><h2>Maps</h2><p class="quiet">The order is used when a schedule is generated. The game name must match the server’s map name exactly. Changes are saved when you leave a field.</p>
+{% macro fields(m, n) %}<label>Order <input class="short" name="position" type="number" min="1" max="99" value="{{ m.position if m else n }}" required></label><label>Name <input name="name" value="{{ m.name if m }}" maxlength="30" required></label><label>Game name <input name="game_name" value="{{ m.game_name if m }}" required></label>{% endmacro %}
+{% for m in maps %}<div class="row maprow"><form method="post" action="/admin/settings/maps/{{ m.id }}/save" class="row" data-autosave>{{ fields(m, 0) }}<button>Save</button></form>
+<form method="post" action="/admin/settings/maps/{{ m.id }}/delete" data-confirm="Remove {{ m.name }}?"><button>Remove</button></form></div>{% endfor %}
+<h3>Add a map</h3><form method="post" action="/admin/settings/maps/0/save" class="row">{{ fields(none, maps|length + 1) }}<button>Add map</button></form></section>
+<section><h2>Admin password</h2><form method="post" action="/admin/settings/password" class="row"><label>New password <input type="password" name="password" minlength="6" required autocomplete="new-password"></label><button>Change password</button></form>
+<p class="quiet">Other devices are logged out.</p><form method="post" action="/admin/logout"><button>Log out</button></form></section>
+<section><h2>Start over</h2><p>Use this to clear your test data. A backup is saved first.</p>
+<form method="post" action="/admin/settings/start-over" class="row"><label>Delete <select name="what"><option value="schedule">schedule and results</option><option value="everything">schedule, results, teams and players</option></select></label>
+<label>Type DELETE <input name="confirm" autocomplete="off" required></label><button class="danger">Delete</button></form></section>
+{% endblock %}
