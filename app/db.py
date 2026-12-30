@@ -55,6 +55,8 @@ COLUMNS = [
     ("server", "log_path", "TEXT NOT NULL DEFAULT ''"), ("server", "rcon_password", "TEXT NOT NULL DEFAULT ''"),
     ("server", "log_offset", "INTEGER NOT NULL DEFAULT 0"), ("server", "log_tail", "TEXT NOT NULL DEFAULT ''"),
     ("matches", "note", "TEXT NOT NULL DEFAULT ''"),
+    ("stage", "gametype", "TEXT NOT NULL DEFAULT 'sd'"),
+    ("maps", "ctf", "INTEGER NOT NULL DEFAULT 1"), ("maps", "sd", "INTEGER NOT NULL DEFAULT 1"),
 ]
 
 DEFAULTS = {
@@ -62,6 +64,7 @@ DEFAULTS = {
     "stage_minutes": "35", "ended": "0",
     "weight_kills": "30", "weight_kd": "20", "weight_kpr": "20", "weight_plants": "15", "weight_defuses": "15",
     "min_rounds": "50",
+    "stage_minutes_ctf": "35", "mode_ctf": "comp_15min", "kick_others": "1", "mode_sd": "comp_mr10",
 }
 MAPS = [
     ("Toujane", "mp_toujane"), ("Burgundy", "mp_burgundy"), ("Dawnville", "mp_dawnville"),

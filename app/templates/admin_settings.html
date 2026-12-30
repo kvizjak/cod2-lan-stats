@@ -8,14 +8,19 @@
   <p class="quiet">Connect commands use this address. Enter it only if the automatic one is wrong, for example because of a VPN.</p>
   <label>Points for a win <input name="points_win" type="number" min="0" max="99" value="{{ settings.points_win }}" required></label>
   <label>Points for a draw <input name="points_draw" type="number" min="0" max="99" value="{{ settings.points_draw }}" required></label>
-  <label>Planned minutes per stage <input name="stage_minutes" type="number" min="5" max="240" value="{{ settings.stage_minutes }}" required></label>
+  <label>Planned minutes per CTF stage <input name="stage_minutes_ctf" type="number" min="5" max="240" value="{{ settings.stage_minutes_ctf }}" required></label>
+  <label>Planned minutes per SD stage <input name="stage_minutes" type="number" min="5" max="240" value="{{ settings.stage_minutes }}" required></label>
+  <label>zPAM mode for CTF <input name="mode_ctf" value="{{ settings.mode_ctf }}" maxlength="40" placeholder="leave the server's mode unchanged" spellcheck="false"></label>
+  <label>zPAM mode for SD <input name="mode_sd" value="{{ settings.mode_sd }}" maxlength="40" placeholder="leave the server's mode unchanged" spellcheck="false"></label>
+  <p class="quiet">The app sets this as pam_mode when it prepares a server.</p>
+  <label>Players still on the server, when it is prepared for a match <select name="kick_others"><option value="1">Remove everyone</option><option value="0" {{ 'selected' if settings.kick_others == '0' }}>Leave them connected</option></select></label>
   <h3>Player score</h3><p class="quiet">Weights in percent. They must add up to 100. Do not change them after the first match.</p>
-  <div class="row">{% for key, label in [('kills','Kills'),('kd','K/D'),('kpr','Kills per round'),('plants','Plants'),('defuses','Defuses')] %}<label>{{ label }} <input class="short" name="weight_{{ key }}" type="number" min="0" max="100" value="{{ settings['weight_' ~ key] }}" required></label>{% endfor %}</div>
+  <div class="row">{% for key, label in [('kills','Kills'),('kd','K/D'),('kpr','Kills per round / match'),('plants','Plants / captures'),('defuses','Defuses / returns')] %}<label>{{ label }} <input class="short" name="weight_{{ key }}" type="number" min="0" max="100" value="{{ settings['weight_' ~ key] }}" required></label>{% endfor %}</div>
   <label>Minimum rounds for the top 10 (%) <input name="min_rounds" type="number" min="0" max="100" value="{{ settings.min_rounds }}" required></label>
   <p class="quiet">Example: with 50, if the most active player has played 100 rounds, others need at least 50 to be listed. This keeps out players with a high K/D from one short match. Use 0 to list everyone.</p>
   <button class="main">Save settings</button></form></section>
 <section><h2>Maps</h2><p class="quiet">The order is used when a schedule is generated. The game name must match the server’s map name exactly. Changes are saved when you leave a field.</p>
-{% macro fields(m, n) %}<label>Order <input class="short" name="position" type="number" min="1" max="99" value="{{ m.position if m else n }}" required></label><label>Name <input name="name" value="{{ m.name if m }}" maxlength="30" required></label><label>Game name <input name="game_name" value="{{ m.game_name if m }}" required></label>{% endmacro %}
+{% macro fields(m, n) %}<label>Order <input class="short" name="position" type="number" min="1" max="99" value="{{ m.position if m else n }}" required></label><label>Name <input name="name" value="{{ m.name if m }}" maxlength="30" required></label><label>Game name <input name="game_name" value="{{ m.game_name if m }}" required></label><label class="check"><input type="checkbox" name="ctf" value="1" {{ 'checked' if not m or m.ctf }}> CTF</label><label class="check"><input type="checkbox" name="sd" value="1" {{ 'checked' if not m or m.sd }}> SD</label>{% endmacro %}
 {% for m in maps %}<div class="row maprow"><form method="post" action="/admin/settings/maps/{{ m.id }}/save" class="row" data-autosave>{{ fields(m, 0) }}<button>Save</button></form>
 <form method="post" action="/admin/settings/maps/{{ m.id }}/delete" data-confirm="Remove {{ m.name }}?"><button>Remove</button></form></div>{% endfor %}
 <h3>Add a map</h3><form method="post" action="/admin/settings/maps/0/save" class="row">{{ fields(none, maps|length + 1) }}<button>Add map</button></form></section>

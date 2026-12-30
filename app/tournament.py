@@ -24,11 +24,27 @@ def round_robin(team_ids, legs=2):
             for leg in range(1, legs + 1) for pairs in first]
 
 
-def standings(teams, matches, win=3, draw=1):
+def pick_maps(stages, maps):
+    """Choose a map id for each stage: all maps in turn, but never one that a pair has already played.
+
+    With too few maps a repeat cannot be avoided; then the least used map is taken.
+    """
+    used, met, result = dict.fromkeys(maps, 0), set(), []
+    for _, pairs in stages:
+        pairs = [frozenset(p) for p in pairs]
+        best = min(maps, key=lambda m: (sum((p, m) in met for p in pairs), used[m], maps.index(m)))
+        used[best] += 1
+        met.update((p, best) for p in pairs)
+        result.append(best)
+    return result
+
+
+def standings(teams, matches, win=3, draw=1, total=False):
     """teams: {id: name}; matches: finished ones as dicts with team_a/b and score_a/b.
 
-    Order: points, round difference, points between tied teams, rounds won.
-    Teams equal on all four share a position.
+    Order: points, round difference, points between tied teams, rounds won. Teams equal on all share a position.
+    For the total of several game types the order is points, points between tied teams, matches won, difference:
+    flags and rounds cannot be compared, so their difference comes last.
     """
     rows = {i: dict(id=i, name=n, played=0, won=0, drawn=0, lost=0, rf=0, ra=0, points=0)
             for i, n in teams.items()}
@@ -51,7 +67,10 @@ def standings(teams, matches, win=3, draw=1):
         r["diff"] = r["rf"] - r["ra"]
 
     def main_key(r):
-        return (-r["points"], -r["diff"])
+        return (-r["points"],) if total else (-r["points"], -r["diff"])
+
+    def tie_key(r):
+        return (-r["h2h"], -r["won"], -r["diff"]) if total else (-r["h2h"], -r["rf"])
 
     table = []
     for _, group in groupby(sorted(rows.values(), key=main_key), key=main_key):
@@ -60,10 +79,10 @@ def standings(teams, matches, win=3, draw=1):
         for r in group:
             r["h2h"] = sum(points(mine, theirs) for team, other, mine, theirs in sides
                            if team == r["id"] and other in ids)
-        table += sorted(group, key=lambda r: (-r["h2h"], -r["rf"], r["name"].casefold()))
+        table += sorted(group, key=lambda r: (*tie_key(r), r["name"].casefold()))
     previous = None
     for index, r in enumerate(table, 1):
-        key = (*main_key(r), r["h2h"], r["rf"])
+        key = (*main_key(r), *tie_key(r))
         r["position"] = table[index - 2]["position"] if key == previous else index
         previous = key
     return table

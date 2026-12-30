@@ -4,18 +4,24 @@
 {% block refresh %}data-refresh{% endblock %}
 {% block main %}
 <div class="pagehead"><h1>Scoreboards</h1>
-  <p>{% if over %}Final standings{% elif open_stage %}<span class="state preparing">Provisional</span> Stage {{ open_stage.number }} is being played{% elif stages %}Between stages{% else %}The tournament has not started{% endif %}</p></div>
+  <p>{% if over or complete %}Final standings{% elif open_stage %}<span class="state preparing">Provisional</span> Stage {{ open_stage.number }} is being played{% elif started %}Between stages{% else %}Not started yet{% endif %}</p></div>
+{% if parts|length > 1 %}
+<nav class="tabs" aria-label="Scoreboard">
+  <a href="/scoreboards" {% if part == 'total' %}aria-current="page"{% endif %}>Whole party</a>
+  {% for g in parts %}<a href="/scoreboards/{{ g }}" {% if part == g %}aria-current="page"{% endif %}>{{ gametypes[g] }}</a>{% endfor %}
+</nav>{% endif %}
 
 <section>
   <h2>Teams</h2>
   {% if table %}
   <div class="scroll"><table class="standings">
-    <thead><tr><th class="num">#</th><th>Team</th><th class="num">Played</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th><th class="num">Rounds</th><th class="num">Diff.</th><th class="num">Points</th></tr></thead>
+    <thead><tr><th class="num">#</th><th>Team</th><th class="num">Played</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th>
+    {% if part == 'total' %}{% for g in parts %}<th class="num">{{ g|upper }} points</th>{% endfor %}{% else %}<th class="num">{{ 'Flags' if part == 'ctf' else 'Rounds' }}</th><th class="num">Diff.</th>{% endif %}<th class="num">Points</th></tr></thead>
     <tbody>{% for r in table %}<tr {% if r.position == 1 and r.played %}class="first"{% endif %}>
       <td class="num">{{ r.position }}</td><td class="team">{{ r.name }}</td><td class="num">{{ r.played }}</td><td class="num">{{ r.won }}</td><td class="num">{{ r.drawn }}</td><td class="num">{{ r.lost }}</td>
-      <td class="num">{{ r.rf }}:{{ r.ra }}</td><td class="num">{{ '%+d'|format(r['diff']) if r['diff'] else 0 }}</td><td class="num points">{{ r.points }}</td></tr>{% endfor %}</tbody>
+      {% if part == 'total' %}{% for g in parts %}<td class="num">{{ r[g] }}</td>{% endfor %}{% else %}<td class="num">{{ r.rf }}:{{ r.ra }}</td><td class="num">{{ '%+d'|format(r['diff']) if r['diff'] else 0 }}</td>{% endif %}<td class="num points">{{ r.points }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="quiet">Teams with equal points are ordered by round difference, then points in their own matches, then rounds won.</p>
+  <p class="quiet">{% if part == 'total' %}Points from all games together. Teams with equal points are ordered by points in their own matches, then matches won.{% else %}Teams with equal points are ordered by {{ 'flag' if part == 'ctf' else 'round' }} difference, then points in their own matches, then {{ 'flags captured' if part == 'ctf' else 'rounds won' }}.{% endif %}</p>
   {% else %}<p class="quiet">Teams appear here when the admin creates them.</p>{% endif %}
 </section>
 
@@ -23,16 +29,23 @@
   <h2>Top 10 players</h2>
   {% if top %}
   <div class="scroll"><table class="standings">
-    <thead><tr><th class="num">#</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th><th class="num">Kills/round</th><th class="num">Plants</th><th class="num">Defuses</th><th class="num">Rounds</th><th class="num">Score</th></tr></thead>
-    <tbody>{% for p in top %}<tr {% if loop.first %}class="first"{% endif %}><td class="num">{{ loop.index }}</td><td class="team">{{ p.name }}</td><td>{{ p.team }}</td><td class="num">{{ p.kills }}</td><td class="num">{{ p.deaths }}</td><td class="num">{{ '%.2f'|format(p.kd) }}</td><td class="num">{{ '%.2f'|format(p.kpr) }}</td><td class="num">{{ p.plants }}</td><td class="num">{{ p.defuses }}</td><td class="num">{{ p.rounds }}</td><td class="num points">{{ '%.1f'|format(p.score) }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th class="num">#</th><th>Player</th><th>Team</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">K/D</th>
+    {% if part == 'total' %}{% for g in played %}<th class="num">{{ g|upper }} score</th>{% endfor %}
+    {% elif part == 'ctf' %}<th class="num">Kills/match</th><th class="num">Captures</th><th class="num">Returns</th><th class="num">Matches</th>
+    {% else %}<th class="num">Kills/round</th><th class="num">Plants</th><th class="num">Defuses</th><th class="num">Rounds</th>{% endif %}<th class="num">Score</th></tr></thead>
+    <tbody>{% for p in top %}<tr {% if loop.first %}class="first"{% endif %}><td class="num">{{ loop.index }}</td><td class="team">{{ p.name }}</td><td>{{ p.team }}</td><td class="num">{{ p.kills }}</td><td class="num">{{ p.deaths }}</td><td class="num">{{ '%.2f'|format(p.kd) }}</td>
+    {% if part == 'total' %}{% for g in played %}<td class="num">{{ '%.1f'|format(p.parts[g]) }}</td>{% endfor %}
+    {% elif part == 'ctf' %}<td class="num">{{ '%.1f'|format(p.kpr) }}</td><td class="num">{{ p.captures }}</td><td class="num">{{ p['returns'] }}</td><td class="num">{{ p.rounds }}</td>
+    {% else %}<td class="num">{{ '%.2f'|format(p.kpr) }}</td><td class="num">{{ p.plants }}</td><td class="num">{{ p.defuses }}</td><td class="num">{{ p.rounds }}</td>{% endif %}<td class="num points">{{ '%.1f'|format(p.score) }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="quiet">Score from 0 to 100: kills {{ weights.kills|int }}%, K/D {{ weights.kd|int }}%, kills per round {{ weights.kpr|int }}%, plants {{ weights.plants|int }}%, defuses {{ weights.defuses|int }}%, each compared with the best player. It can fall when someone else improves. Players need at least {{ minimum }}% of the most rounds played.</p>
+  {% if part == 'total' %}<p class="quiet">The score is the average of the scores of the games played so far. A game in which a player has not played enough counts as 0.</p>
+  {% else %}<p class="quiet">Score from 0 to 100: kills {{ weights.kills }}%, K/D {{ weights.kd }}%, kills per {{ 'match' if part == 'ctf' else 'round' }} {{ weights.kpr }}%, {{ 'captures' if part == 'ctf' else 'plants' }} {{ weights.plants }}%, {{ 'returns' if part == 'ctf' else 'defuses' }} {{ weights.defuses }}%, each compared with the best player. It can fall when someone else improves. Players need at least {{ minimum }}% of the most {{ 'matches' if part == 'ctf' else 'rounds' }} played.</p>{% endif %}
   {% else %}<p class="quiet">Player statistics appear after the first match that is read from the game log.</p>{% endif %}
 </section>
 
 {% if any_stats %}
 <section><h2>Top 5</h2>
-  <div class="medals">{% for c in categories %}<article class="medal"><h3><img src="/static/img/{{ c.key }}.webp" width="370" height="394" alt="{{ c.title }}"></h3>
+  <div class="medals{% if categories|length == 6 %} three{% elif categories|length == 10 %} five{% endif %}">{% for c in categories %}<article class="medal"><h3><img src="/static/img/{{ c.key }}.webp" width="370" height="394" alt="{{ c.title }}"></h3>
     {% if c.rows %}<table>{% for r in c.rows %}<tr><td>{{ r.name }} <small>{{ r.team }}</small></td><td class="num">{{ r.value }}</td></tr>{% endfor %}</table>{% else %}<p class="quiet none">None yet</p>{% endif %}</article>{% endfor %}</div>
 </section>{% endif %}
 
@@ -42,7 +55,7 @@
   <div class="stages">
   {% for s in stages if not (over and s.state == 'planned') %}
     <article class="stage {{ s.state }}">
-      <h3>Stage {{ s.number }} <span>{{ s.map or '' }}</span></h3>
+      <h3>Stage {{ s.number }}{% if part == 'total' %} · {{ s.gametype|upper }}{% endif %} <span>{{ s.map or '' }}</span></h3>
       <table>{% for m in s.matches %}<tr><td>{{ m.name_a }}</td><td class="num">{{ score(m) }}</td><td class="right">{{ m.name_b }}</td></tr>{% endfor %}</table>
       {% if s.resting %}<p class="quiet">Rests: {{ s.resting|join(', ') }}</p>{% endif %}
     </article>

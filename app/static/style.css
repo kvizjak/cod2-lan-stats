@@ -71,5 +71,8 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line)}.num{text-align:right
 /* The badge pictures have their own dark background; "lighten" lets it disappear into the card. */
 .medal{background:#1c1b18;border:1px solid var(--line);padding:6px 14px 12px}.medal h3{text-align:center}.medal img{display:block;width:100%;max-width:250px;height:auto;margin:0 auto;mix-blend-mode:lighten}
 .medal td{padding:7px 0;overflow-wrap:anywhere}.medal small{display:block;line-height:1.2}.medal tr:last-child td{border:0}.medal td.num{font:600 1.25rem Condensed,sans-serif;vertical-align:top}.medal tr:first-child td{color:var(--amber);font-weight:600;font-size:1.15rem}.medal tr:first-child td.num{font-size:1.7rem;line-height:1.1}.medal .none{text-align:center}
-@media(max-width:960px){.medals{grid-template-columns:1fr 1fr}}
+.medals.three{grid-template-columns:repeat(3,1fr)}.medals.five{grid-template-columns:repeat(5,1fr);gap:14px}
+.tabs{gap:8px;margin-bottom:-6px}.tabs a{background:var(--panel);border:1px solid var(--line);padding:9px 18px;font:600 1.15rem Condensed,sans-serif}.tabs a[aria-current]{background:var(--amber);border-color:var(--amber);color:#1b1810}
+output{font-weight:600}
+@media(max-width:960px){.medals,.medals.three,.medals.five{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.medals{gap:10px}.medal{padding-inline:9px}.side{font-size:1.5rem;padding:6px 10px}.tickethead{gap:10px}.columns{grid-template-columns:1fr;gap:28px}h1{font-size:2.1rem}.ticket{padding:18px}.copy{flex-direction:column}.copy code{border-radius:3px 3px 0 0}.copy button{border-radius:0 0 3px 3px}.standings th,.standings td{padding:8px 6px}}

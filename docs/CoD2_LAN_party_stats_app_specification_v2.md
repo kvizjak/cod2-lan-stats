@@ -467,3 +467,21 @@ The second test on Dec 29 added:
 - If a round does not show which side a team is on, the other rounds of the same half decide.
 
 Still to check on the real server: a draw, two or more servers at once, and a full 4v4 match.
+
+## 13. Change on Dec 30: two games
+
+This section replaces earlier statements about a single game type.
+
+- The party has two parts with the same players and teams: Capture the Flag (CTF), then Search and Destroy (SD).
+- Each part has its own round robin, from single to quadruple. Expected: 18-20 players in 4 teams of 4-5, which gives 3 stages and 6 matches per round robin, on 2 servers.
+- Player score in CTF: the same weights as in SD, with captures instead of plants, returns instead of defuses, and kills per match instead of kills per round.
+- Party standings: points of both parts together, then points between tied teams, matches won, and difference.
+- Player total: the average of the scores of the games played so far. A game with too few rounds or matches counts as 0.
+- A CTF result comes from the final score line (`StatsStart`) and the sides in the last half.
+
+**Checked with a real CTF log and the zPAM 4.13 scripts:**
+
+- zPAM logs no flag captures or returns. The team score is only logged at the end.
+- In CTF a player's score changes by +1 for an enemy kill, -1 for a team kill, -1 when killed by the world, +10 for a capture and +2 for a return. The app reads the scores with RCON `status`, subtracts the kills in the log and gets the flags. This also gives the live score.
+- zPAM refuses a `pam_mode` that does not fit the running game type. The app therefore loads the map with the new game type first and sets the mode afterwards; zPAM then loads the map again.
+- When a server is prepared, the app sets `sv_kickBanTime` to 0 and removes everyone with `clientkick`. All players join their next match with the new connect command.

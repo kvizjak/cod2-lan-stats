@@ -16,7 +16,7 @@
 <section class="ticket {{ current.side|lower }} {{ '' if ready else 'waiting' }}">
   <div class="tickethead">
     <div>
-      <p class="kicker">Stage {{ current.stage }}{% if current.sub %} · you substitute for {{ current.own }}{% endif %}</p>
+      <p class="kicker">Stage {{ current.stage }} · {{ gametypes[current.gametype] }}{% if current.sub %} · you substitute for {{ current.own }}{% endif %}</p>
       <h2>{{ current.map or 'Map not set' }}</h2>
       <p class="versus">against <strong>{{ current.opponent }}</strong></p>
     </div>
@@ -26,10 +26,6 @@
     {% if current.live %}<p class="result">{{ current.live[0] }} : {{ current.live[1] }}</p>{% endif %}
     <p>Open the game console and paste this command:</p>
     {{ copy('/password ' ~ current.password ~ '; connect ' ~ current.target, 'Copy command') }}
-    <details><summary>It doesn’t work?</summary>
-      <p>Enter these two commands one after the other:</p>
-      {{ copy('/password ' ~ current.password) }}{{ copy('/connect ' ~ current.target) }}
-    </details>
     <p class="quiet">Server: {{ current.server }}</p>
   {% elif current.state == 'finished' %}
     <p class="result">{{ current.us }} : {{ current.them }}</p>
@@ -54,14 +50,14 @@
   <section>
     <h2>Upcoming matches</h2>
     {% if upcoming %}
-    <table><thead><tr><th class="stageno">Stage</th><th>Against</th><th>Map</th></tr></thead><tbody>
-    {% for m in upcoming %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.opponent }}{% if m.sub %} <small>as substitute</small>{% endif %}</td><td>{{ m.map or '–' }}</td></tr>{% endfor %}
+    <table><thead><tr><th class="stageno">Stage</th><th>Game</th><th>Against</th><th>Map</th></tr></thead><tbody>
+    {% for m in upcoming %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.gametype|upper }}</td><td>{{ m.opponent }}{% if m.sub %} <small>as substitute</small>{% endif %}</td><td>{{ m.map or '–' }}</td></tr>{% endfor %}
     </tbody></table>
     {% else %}<p class="quiet">None.</p>{% endif %}
     {% if played %}
     <h2>Results</h2>
-    <table><thead><tr><th class="stageno">Stage</th><th>Against</th><th>Map</th><th class="num">Score</th></tr></thead><tbody>
-    {% for m in played %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.opponent }}</td><td>{{ m.map or '–' }}</td>
+    <table><thead><tr><th class="stageno">Stage</th><th>Game</th><th>Against</th><th>Map</th><th class="num">Score</th></tr></thead><tbody>
+    {% for m in played %}<tr><td class="stageno">{{ m.stage }}</td><td>{{ m.gametype|upper }}</td><td>{{ m.opponent }}</td><td>{{ m.map or '–' }}</td>
       <td class="num {{ 'win' if m.us > m.them else 'loss' if m.us < m.them }}">{{ m.us }} : {{ m.them }}</td></tr>{% endfor %}
     </tbody></table>{% endif %}
   </section>

@@ -6,20 +6,21 @@
 {% if not started %}
 <section class="card">
   {% if teams|length >= 2 %}
-  <p>{{ teams|length }} teams in a double round robin: <strong>{{ size.matches }} matches in {{ size.stages }} stages</strong>, using {{ size.servers }} server{{ 's' if size.servers != 1 }} at once. About {{ '%.1f'|format(size.hours) }} hours.</p>
-  {% if teams|length > 6 %}<p class="note bad">More than 6 teams will probably not fit into 6–7 hours.</p>{% endif %}
-  <form method="post" action="/admin/schedule/generate" class="row" {% if stages %}data-confirm="Replace the current schedule and all edits?"{% endif %}>
-    <label>Format <select name="legs"><option value="2">Double round robin</option><option value="1">Single round robin</option></select></label>
-    <button class="{{ '' if stages else 'main' }}">{{ 'Generate again' if stages else 'Generate schedule' }}</button></form>
+  <p>{{ teams|length }} teams. Each single round robin has <strong>{{ size.stages }} stages with {{ size.matches }} matches</strong> and needs {{ size.servers }} server{{ 's' if size.servers != 1 }} at once.</p>
+  <form method="post" action="/admin/schedule/generate" data-estimate="{{ size.stages }}" {% if stages %}data-confirm="Replace the current schedule and all edits?"{% endif %}>
+    <div class="row">{% for g, name in gametypes.items() %}
+    <label>{{ loop.index }}. {{ name }} <select name="{{ g }}_legs" data-minutes="{{ size.minutes[g] }}">{% for l in leg_names %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == 2 }}>{{ l }}{% if loop.index0 %} round robin{% endif %}</option>{% endfor %}</select></label>{% endfor %}
+    <button class="{{ '' if stages else 'main' }}">{{ 'Generate again' if stages else 'Generate schedule' }}</button></div>
+    <p><output></output> <span class="quiet">Based on {{ size.minutes.ctf }} minutes per CTF stage and {{ size.minutes.sd }} per SD stage, from Settings.</span></p></form>
   {% if stages %}<form method="post" action="/admin/schedule/delete" data-confirm="Delete the schedule?"><button>Delete schedule</button></form>{% endif %}
   {% else %}<p><a href="/admin/teams">Create at least two teams</a> to generate the schedule.</p>{% endif %}
 </section>{% endif %}
 {% for s in stages %}
-{% if loop.first or s.leg != stages[loop.index0-1].leg %}<h2>Leg {{ s.leg }}</h2>{% endif %}
+{% if loop.first or s.leg != stages[loop.index0-1].leg or s.gametype != stages[loop.index0-1].gametype %}<h2>{{ gametypes[s.gametype] }}, leg {{ s.leg }}</h2>{% endif %}
 <section class="card">
   {% if s.state == 'planned' %}
   <form method="post" action="/admin/schedule/{{ s.id }}/save">
-    <div class="cardhead"><h3>Stage {{ s.number }}</h3><label>Map <select name="map_id">{% for m in maps %}<option value="{{ m.id }}" {{ 'selected' if m.id == s.map_id }}>{{ m.name }}</option>{% endfor %}</select></label></div>
+    <div class="cardhead"><h3>Stage {{ s.number }}</h3><label>Map <select name="map_id">{% for m in maps if m[s.gametype] or m.id == s.map_id %}<option value="{{ m.id }}" {{ 'selected' if m.id == s.map_id }}>{{ m.name }}</option>{% endfor %}</select></label></div>
     {% for m in s.matches %}<div class="row"><input type="hidden" name="match_id" value="{{ m.id }}">
       <label>Allies <select name="team_a">{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == m.team_a }}>{{ t.name }}</option>{% endfor %}</select></label>
       <label>Axis <select name="team_b">{% for t in teams %}<option value="{{ t.id }}" {{ 'selected' if t.id == m.team_b }}>{{ t.name }}</option>{% endfor %}</select></label></div>{% endfor %}

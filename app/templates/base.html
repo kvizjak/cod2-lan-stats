@@ -13,7 +13,7 @@
   <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l3 7.6 8 .5-6.200 5.100 2.100 7.900L12 17.700 5.100 22.100l2.100-7.900L1 9.100l8-.5z"/></svg>{{ event }}</a>
   <nav aria-label="Main">
     <a href="/" {% if path == '/' %}aria-current="page"{% endif %}>My team</a>
-    <a href="/scoreboards" {% if path == '/scoreboards' %}aria-current="page"{% endif %}>Scoreboards</a>
+    <a href="/scoreboards" {% if path.startswith('/scoreboards') %}aria-current="page"{% endif %}>Scoreboards</a>
     {% if admin %}<a href="/admin" {% if path.startswith('/admin') %}aria-current="page"{% endif %}>Admin</a>{% endif %}
   </nav>
 </header>

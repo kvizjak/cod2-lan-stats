@@ -23,6 +23,8 @@ SESSION_SECONDS = 7 * 24 * 3600
 DONE = ("finished", "void")
 BACKGROUND = True  # the tests switch this off
 WEIGHTS = ("kills", "kd", "kpr", "plants", "defuses")
+GAMETYPES = {"ctf": "Capture the Flag", "sd": "Search and Destroy"}  # in the order they are played
+LEG_NAMES = ["Not played", "Single", "Double", "Triple", "Quadruple"]
 
 
 @asynccontextmanager
@@ -38,6 +40,7 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 # Browsers must fetch the new style and script after an update of the app.
 templates.env.globals["version"] = max(int(f.stat().st_mtime) for f in (HERE / "static").glob("*.*"))
+templates.env.globals["gametypes"] = GAMETYPES
 templates.env.filters["clock"] = lambda t: time.strftime("%H:%M", time.localtime(t)) if t else ""
 
 
@@ -170,7 +173,7 @@ def page(request, con, template, **data):
 
 
 MATCHES = """
-SELECT m.*, s.number stage, s.leg, s.state stage_state, a.name name_a, b.name name_b,
+SELECT m.*, s.number stage, s.leg, s.gametype, s.state stage_state, a.name name_a, b.name name_b,
        mp.name map, mp.game_name, sv.name server, sv.address, sv.port
 FROM matches m JOIN stage s ON s.id=m.stage_id
 JOIN team a ON a.id=m.team_a JOIN team b ON b.id=m.team_b
@@ -199,26 +202,48 @@ def load_stages(con):
     return stages
 
 
-def team_table(con):
+def team_table(con, gametype=None):
+    """Standings of one game type, or of the whole party if gametype is None."""
     teams = {r["id"]: r["name"] for r in con.execute("SELECT id,name FROM team")}
-    finished = con.execute("SELECT team_a,team_b,score_a,score_b FROM matches WHERE state='finished'").fetchall()
-    return tournament.standings(teams, finished, int(db.get(con, "points_win")), int(db.get(con, "points_draw")))
+    finished = con.execute(
+        "SELECT m.team_a,m.team_b,m.score_a,m.score_b FROM matches m JOIN stage s ON s.id=m.stage_id "
+        "WHERE m.state='finished' AND (? IS NULL OR s.gametype=?)", (gametype, gametype)).fetchall()
+    return tournament.standings(teams, finished, int(db.get(con, "points_win")), int(db.get(con, "points_draw")),
+                                total=gametype is None)
 
 
-def finished_attempts(con):
+def parts_of(stages):
+    return [g for g in GAMETYPES if any(s["gametype"] == g for s in stages)]
+
+
+def overall_table(con, stages):
+    """Standings that decide the party. With one game type they are the standings of that game type."""
+    parts = parts_of(stages)
+    if len(parts) < 2:
+        return team_table(con, parts[0] if parts else "sd")
+    table = team_table(con)
+    for g in parts:
+        points = {r["id"]: r["points"] for r in team_table(con, g)}
+        for r in table:
+            r[g] = points[r["id"]]
+    return table
+
+
+def finished_attempts(con, gametype):
     """Completed attempts behind the finished matches. Results typed in by hand have none."""
-    for m in con.execute("SELECT id FROM matches WHERE state='finished' ORDER BY id").fetchall():
+    for m in con.execute("SELECT m.id FROM matches m JOIN stage s ON s.id=m.stage_id "
+                         "WHERE m.state='finished' AND s.gametype=? ORDER BY m.id", (gametype,)).fetchall():
         attempt = gamelog.chosen(tracker.attempts_of(con, m["id"]))
         if attempt and attempt.complete:
             yield attempt
 
 
-def player_table(con):
-    """Totals per registered player; all PCs a player used are added together."""
+def player_table(con, gametype="sd"):
+    """Totals of one game type per registered player; all PCs a player used are added together."""
     owner = {r["hwid"]: r["player_id"] for r in con.execute("SELECT * FROM device WHERE player_id IS NOT NULL")}
     people = {r["id"]: dict(id=r["id"], name=r["nickname"], team=r["team"] or "", **dict.fromkeys(gamelog.COUNTS, 0))
               for r in con.execute("SELECT p.id,p.nickname,t.name team FROM player p LEFT JOIN team t ON t.id=p.team_id")}
-    for attempt in finished_attempts(con):
+    for attempt in finished_attempts(con, gametype):
         for who, stats in gamelog.player_stats(attempt).items():
             if who in owner:
                 p = people[owner[who]]
@@ -227,14 +252,49 @@ def player_table(con):
     return list(people.values())
 
 
-CATEGORIES = [("headshots", "Headshots"), ("grenades", "Grenade kills"), ("plants", "Bombs planted"),
-              ("defuses", "Bombs defused"), ("melee", "Melee kills"), ("first_kills", "First kills"),
-              ("clutches", "Clutches"), ("longest", "Longest kill")]
+TITLES = dict(headshots="Headshots", grenades="Grenade kills", plants="Bombs planted", defuses="Bombs defused",
+              melee="Melee kills", first_kills="First kills", clutches="Clutches", longest="Longest kill",
+              captures="Flags captured", returns="Flags returned")
+CATEGORIES = dict(
+    sd=("headshots", "grenades", "plants", "defuses", "melee", "first_kills", "clutches", "longest"),
+    ctf=("headshots", "grenades", "captures", "returns", "melee", "longest"),
+    total=("headshots", "grenades", "melee", "longest", "first_kills",
+           "captures", "returns", "plants", "defuses", "clutches"))
 
 
-def categories(players):
+def player_scores(con, gametype):
+    """(all players, those with enough rounds or matches, best score first) for one game type."""
+    players = player_table(con, gametype)
+    weights = {k: float(db.get(con, f"weight_{k}")) for k in WEIGHTS}
+    if gametype == "ctf":
+        weights["captures"], weights["returns"] = weights.pop("plants"), weights.pop("defuses")
+    return players, gamelog.leaderboard(players, weights, int(db.get(con, "min_rounds")) / 100)
+
+
+def total_players(con):
+    """Players over all game types. The score is the average of the scores of the game types played so far."""
+    boards = {g: player_scores(con, g) for g in GAMETYPES}
+    played = [g for g, (players, _) in boards.items() if any(p["rounds"] for p in players)]
+    people = {}
+    for g in played:
+        scores = {r["id"]: r["score"] for r in boards[g][1]}
+        for p in boards[g][0]:
+            row = people.setdefault(p["id"], dict(p, parts={}) | dict.fromkeys(gamelog.COUNTS, 0))
+            for k in gamelog.COUNTS:
+                row[k] = max(row[k], p[k]) if k == "longest" else row[k] + p[k]
+            row["parts"][g] = scores.get(p["id"], 0)
+    rows = [r for r in people.values() if r["rounds"]]
+    for r in rows:
+        r["kd"] = r["kills"] / max(r["deaths"], 1)
+        r["score"] = sum(r["parts"].values()) / len(played)
+    rows.sort(key=lambda r: (-round(r["score"], 6), -r["kills"], r["deaths"], r["name"].casefold()))
+    return rows, played
+
+
+def categories(players, part):
     result = []
-    for key, title in CATEGORIES:
+    for key in CATEGORIES[part]:
+        title = TITLES[key]
         rows = sorted((p for p in players if p[key]), key=lambda p: (-p[key], p["name"].casefold()))[:5]
         result.append(dict(key=key, title=title, rows=[
             dict(name=p["name"], team=p["team"], value=f"{p[key] * 0.0254:.0f} m" if key == "longest" else p[key])
@@ -270,12 +330,14 @@ def live_info(con, m):
             info["playing"].append(names[who])
     if unknown:
         info["warnings"].append(f"Unknown players: {', '.join(sorted(unknown))}. Link them on the Players page.")
+    if attempt.gametype != m["gametype"]:
+        info["warnings"].append(f"The server plays {attempt.gametype.upper()}, but this match is {m['gametype'].upper()}.")
     if attempt.map and m["game_name"] and attempt.map.lower() != m["game_name"].lower():
         info["warnings"].append(f"The server plays {attempt.map}, but the schedule says {m['game_name']}.")
     if attempt.complete:
         info["differences"] = gamelog.differences(attempt)
     else:
-        info["warnings"] += [p for p in result.problems if p.startswith("The teams")]
+        info["warnings"] += [p for p in result.problems if p.startswith(("The teams", "The live score"))]
     return info
 
 
@@ -284,18 +346,23 @@ def tournament_over(con, stages):
 
 
 def timing(con, stages, now=None):
-    """Average stage length and expected finish for each leg."""
+    """Average stage length per game type and the expected finish of each leg."""
     now = now or time.time()
-    lengths = [s["finished"] - s["opened"] for s in stages if s["finished"] and s["opened"]]
-    average = sum(lengths) / len(lengths) if lengths else int(db.get(con, "stage_minutes")) * 60
-    current = next((s for s in stages if s["state"] == "open"), None)
-    legs = []
-    for leg in sorted({s["leg"] for s in stages}):
-        left = sum(s["state"] == "planned" and s["leg"] <= leg for s in stages)
-        rest = max(0, average - (now - current["opened"])) if current else 0
-        open_or_left = left or (current and current["leg"] <= leg)
-        legs.append(dict(leg=leg, finish=now + left * average + rest if open_or_left else None))
-    return dict(average=round(average / 60), measured=len(lengths), legs=legs)
+    average, measured = {}, {}
+    for g in parts_of(stages):
+        lengths = [s["finished"] - s["opened"] for s in stages if s["gametype"] == g and s["finished"] and s["opened"]]
+        measured[g] = bool(lengths)
+        planned = int(db.get(con, "stage_minutes" if g == "sd" else "stage_minutes_ctf")) * 60
+        average[g] = sum(lengths) / len(lengths) if lengths else planned
+    at, legs = now, {}
+    for s in stages:
+        if s["state"] == "open":
+            at += max(0, average[s["gametype"]] - (now - s["opened"]))
+        elif s["state"] == "planned":
+            at += average[s["gametype"]]
+        legs[s["gametype"], s["leg"]] = None if s["state"] == "finished" else at
+    return dict(average=[dict(gametype=g, minutes=round(average[g] / 60), measured=measured[g]) for g in average],
+                legs=[dict(gametype=g, leg=leg, finish=finish) for (g, leg), finish in legs.items()], end=at)
 
 
 # ---------- player pages ----------
@@ -337,7 +404,7 @@ def my_team(request: Request):
                 m["live"] = (info.score_a, info.score_b) if first else (info.score_b, info.score_a)
         mates = con.execute("SELECT nickname,id FROM player WHERE team_id=? ORDER BY nick_key",
                             (player["team_id"],)).fetchall()
-        place = next((r for r in team_table(con) if r["id"] == player["team_id"]), None)
+        place = next((r for r in overall_table(con, stages) if r["id"] == player["team_id"]), None)
         return page(request, con, "my_team.html", player=player, ip=ip, mates=mates, stage=stage,
                     current=current[0] if current else None, over=over, place=place, started=has_started(con),
                     upcoming=[m for m in mine if m["stage_state"] == "planned"],
@@ -379,17 +446,29 @@ def nickname(request: Request, nickname: str = Form("")):
 
 
 @app.get("/scoreboards")
-def scoreboards(request: Request):
+@app.get("/scoreboards/{part}")
+def scoreboards(request: Request, part: str = "total"):
     with db.read() as con:
         stages = load_stages(con)
-        players = player_table(con)
-        weights = {k: float(db.get(con, f"weight_{k}")) for k in WEIGHTS}
-        minimum = int(db.get(con, "min_rounds"))
-        return page(request, con, "scoreboards.html", table=team_table(con), stages=stages,
-                    top=gamelog.leaderboard(players, weights, minimum / 100)[:10], weights=weights, minimum=minimum,
-                    categories=categories(players), any_stats=any(p["rounds"] for p in players),
-                    open_stage=next((s for s in stages if s["state"] == "open"), None),
-                    over=tournament_over(con, stages))
+        parts = parts_of(stages)
+        if len(parts) < 2:
+            part = parts[0] if parts else "sd"
+        elif part != "total" and part not in parts:
+            return go("/scoreboards")
+        if part == "total":
+            players, played = total_players(con)
+            top, table = players, overall_table(con, stages)
+        else:
+            players, top = player_scores(con, part)
+            played, table = [part], team_table(con, part)
+        shown = [s for s in stages if part in ("total", s["gametype"])]
+        return page(request, con, "scoreboards.html", part=part, parts=parts, table=table, stages=shown,
+                    top=top[:10], played=played, weights={k: int(db.get(con, f"weight_{k}")) for k in WEIGHTS},
+                    minimum=int(db.get(con, "min_rounds")), categories=categories(players, part),
+                    any_stats=any(p["rounds"] for p in players),
+                    open_stage=next((s for s in shown if s["state"] == "open"), None),
+                    complete=bool(shown) and all(s["state"] == "finished" for s in shown),
+                    started=any(s["state"] != "planned" for s in shown), over=tournament_over(con, stages))
 
 
 # ---------- admin: login ----------
@@ -450,6 +529,7 @@ def admin_live(request: Request):
                 m["setup"] = tracker.setup.get(m["id"], {}).get("message")
                 server = con.execute("SELECT * FROM server WHERE id=?", (m["server_id"],)).fetchone()
                 m["automatic"] = bool(server["rcon_password"])
+                m["mode"] = db.get(con, f"mode_{m['gametype']}", "")
                 m["log"] = tracker.log_status.get(m["server_id"], "") if server["log_path"] else None
         counts = dict(
             players=con.execute("SELECT count(*) FROM player").fetchone()[0],
@@ -457,6 +537,7 @@ def admin_live(request: Request):
             teams=con.execute("SELECT count(*) FROM team").fetchone()[0])
         return page(request, con, "admin_live.html", stages=stages, current=current, counts=counts,
                     next_stage=next((s for s in stages if s["state"] == "planned"), None),
+                    can_skip=len({s["gametype"] for s in stages if s["state"] == "planned"}) > 1,
                     last_done=next((s for s in reversed(stages) if s["state"] == "finished"), None),
                     ended=db.get(con, "ended") == "1", over=tournament_over(con, stages),
                     timing=timing(con, stages), app_url=f"http://{host_ip(con)}:{request.url.port or 80}",
@@ -518,12 +599,25 @@ def finish_stage(request: Request):
 
 @app.post("/admin/tournament/{action}")
 def end_or_continue(request: Request, action: str):
+    if action == "skip":
+        with db.read() as con:
+            check_admin(request, con)
+        db.backup("before_skip")
     with db.write() as con:
         check_admin(request, con)
         if action == "end":
             finish_open_stage(con)
             db.put(con, "ended", "1")
             message = "The tournament has ended. The standings are final."
+        elif action == "skip":
+            finish_open_stage(con)
+            planned = con.execute("SELECT * FROM stage WHERE state='planned' ORDER BY number").fetchall()
+            if len({s["gametype"] for s in planned}) < 2:
+                raise UserError("There is no other game type to continue with.")
+            con.execute("DELETE FROM stage WHERE state='planned' AND gametype=?", (planned[0]["gametype"],))
+            for number, s in enumerate(con.execute("SELECT id FROM stage ORDER BY number").fetchall(), 1):
+                con.execute("UPDATE stage SET number=? WHERE id=?", (number, s["id"]))
+            message = f"The remaining {GAMETYPES[planned[0]['gametype']]} stages were removed."
         elif action == "continue":
             db.put(con, "ended", "0")
             message = "The tournament continues."
@@ -750,32 +844,40 @@ def schedule_page(request: Request):
         check_admin(request, con)
         teams = con.execute("SELECT * FROM team ORDER BY name_key").fetchall()
         n = len(teams)
-        size = dict(stages=2 * (n - 1 + n % 2), matches=n * (n - 1), servers=n // 2)
-        size["hours"] = size["stages"] * int(db.get(con, "stage_minutes")) / 60
+        size = dict(stages=n - 1 + n % 2, matches=n * (n - 1) // 2, servers=n // 2,
+                    minutes=dict(sd=int(db.get(con, "stage_minutes")), ctf=int(db.get(con, "stage_minutes_ctf"))))
         return page(request, con, "admin_schedule.html", stages=load_stages(con), teams=teams, size=size,
+                    leg_names=LEG_NAMES,
                     maps=con.execute("SELECT * FROM maps ORDER BY position").fetchall(), started=has_started(con))
 
 
 @app.post("/admin/schedule/generate")
-def schedule_generate(request: Request, legs: int = Form(2)):
+def schedule_generate(request: Request, ctf_legs: int = Form(0), sd_legs: int = Form(0)):
     with db.write() as con:
         check_admin(request, con)
         if has_started(con):
             raise UserError("The tournament has started, so the schedule cannot be generated again.")
-        if legs not in (1, 2):
-            raise UserError("Choose one or two legs.")
+        legs = dict(ctf=ctf_legs, sd=sd_legs)
+        if not all(0 <= n < len(LEG_NAMES) for n in legs.values()) or not any(legs.values()):
+            raise UserError("Choose at least one round robin.")
         teams = [r["id"] for r in con.execute("SELECT id FROM team ORDER BY id")]
         if len(teams) < 2:
             raise UserError("Create at least two teams first.")
-        maps = [r["id"] for r in con.execute("SELECT id FROM maps ORDER BY position")]
-        if not maps:
-            raise UserError("Add at least one map in Settings first.")
         con.execute("DELETE FROM stage")
-        for number, (leg, pairs) in enumerate(tournament.round_robin(teams, legs), 1):
-            stage_id = con.execute("INSERT INTO stage(number,leg,map_id) VALUES (?,?,?)",
-                                   (number, leg, maps[(number - 1) % len(maps)])).lastrowid
-            con.executemany("INSERT INTO matches(stage_id,team_a,team_b) VALUES (?,?,?)",
-                            [(stage_id, a, b) for a, b in pairs])
+        number = 0
+        for g in GAMETYPES:
+            if not legs[g]:
+                continue
+            maps = [r["id"] for r in con.execute(f"SELECT id FROM maps WHERE {g}=1 ORDER BY position")]
+            if not maps:
+                raise UserError(f"No map is switched on for {GAMETYPES[g]}. Choose the maps in Settings.")
+            plan = tournament.round_robin(teams, legs[g])
+            for (leg, pairs), map_id in zip(plan, tournament.pick_maps(plan, maps)):
+                number += 1
+                stage_id = con.execute("INSERT INTO stage(number,leg,gametype,map_id) VALUES (?,?,?,?)",
+                                       (number, leg, g, map_id)).lastrowid
+                con.executemany("INSERT INTO matches(stage_id,team_a,team_b) VALUES (?,?,?)",
+                                [(stage_id, a, b) for a, b in pairs])
     return go("/admin/schedule", f"Schedule created with {number} stages.")
 
 
@@ -894,13 +996,18 @@ def settings_page(request: Request):
 @app.post("/admin/settings/save")
 def settings_save(request: Request, event_name: str = Form(""), host_ip: str = Form(""),
                   points_win: int = Form(), points_draw: int = Form(), stage_minutes: int = Form(),
+                  stage_minutes_ctf: int = Form(35), mode_ctf: str = Form(""), mode_sd: str = Form(""),
+                  kick_others: str = Form("1"),
                   weight_kills: int = Form(), weight_kd: int = Form(), weight_kpr: int = Form(),
                   weight_plants: int = Form(), weight_defuses: int = Form(), min_rounds: int = Form()):
     with db.write() as con:
         check_admin(request, con)
         if not (0 <= points_draw <= points_win <= 99):
             raise UserError("A draw cannot give more points than a win.")
-        if not 5 <= stage_minutes <= 240:
+        for mode in (mode_ctf, mode_sd):
+            if not re.fullmatch(r"[A-Za-z0-9_]{0,40}", mode.strip()):
+                raise UserError("A zPAM mode has only letters, digits and _. Example: comp_mr10")
+        if not (5 <= stage_minutes <= 240 and 5 <= stage_minutes_ctf <= 240):
             raise UserError("Minutes per stage must be from 5 to 240.")
         weights = dict(weight_kills=weight_kills, weight_kd=weight_kd, weight_kpr=weight_kpr,
                        weight_plants=weight_plants, weight_defuses=weight_defuses)
@@ -908,7 +1015,9 @@ def settings_save(request: Request, event_name: str = Form(""), host_ip: str = F
             raise UserError(f"The score weights must add up to 100. They add up to {sum(weights.values())}.")
         if not 0 <= min_rounds <= 100:
             raise UserError("Minimum rounds must be from 0 to 100 percent.")
-        for name, value in dict(**weights, min_rounds=min_rounds, event_name=clean_name(event_name, "Event name", 30),
+        for name, value in dict(**weights, min_rounds=min_rounds, stage_minutes_ctf=stage_minutes_ctf,
+                                mode_ctf=mode_ctf.strip(), mode_sd=mode_sd.strip(),
+                                kick_others="1" if kick_others == "1" else "0", event_name=clean_name(event_name, "Event name", 30),
                                 host_ip=valid_ip(host_ip) if host_ip.strip() else "",
                                 points_win=points_win, points_draw=points_draw,
                                 stage_minutes=stage_minutes).items():
@@ -918,7 +1027,7 @@ def settings_save(request: Request, event_name: str = Form(""), host_ip: str = F
 
 @app.post("/admin/settings/maps/{map_id}/{action}")
 def map_change(request: Request, map_id: int, action: str, name: str = Form(""), game_name: str = Form(""),
-               position: int = Form(99)):
+               position: int = Form(99), ctf: str = Form(""), sd: str = Form("")):
     with db.write() as con:
         check_admin(request, con)
         if action == "delete":
@@ -931,11 +1040,11 @@ def map_change(request: Request, map_id: int, action: str, name: str = Form(""),
             if not re.fullmatch(r"[A-Za-z0-9_\-]{2,60}", game_name.strip()):
                 raise UserError("The game name can contain only letters, digits, _ and -. Example: mp_toujane")
             if map_id:
-                con.execute("UPDATE maps SET name=?,game_name=?,position=? WHERE id=?",
-                            (name, game_name.strip(), position, map_id))
+                con.execute("UPDATE maps SET name=?,game_name=?,position=?,ctf=?,sd=? WHERE id=?",
+                            (name, game_name.strip(), position, bool(ctf), bool(sd), map_id))
             else:
-                con.execute("INSERT INTO maps(name,game_name,position) VALUES (?,?,?)",
-                            (name, game_name.strip(), position))
+                con.execute("INSERT INTO maps(name,game_name,position,ctf,sd) VALUES (?,?,?,?,?)",
+                            (name, game_name.strip(), position, bool(ctf), bool(sd)))
             return_message = "Map saved."
         else:
             raise UserError("Unknown action.")

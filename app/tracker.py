@@ -16,6 +16,7 @@ log_status = {}    # server id -> text shown on the Servers page
 rcon_status = {}   # server id -> text
 setup = {}         # match id -> dict(password, message, next)
 _cache = {}        # match id -> (line count, last line id, attempts)
+_last_scores = {}   # match id -> the last three stored AppScore lines
 _next_status = {}  # server id -> earliest time of the next status request
 
 
@@ -27,9 +28,11 @@ def attempts_of(con, match_id):
         return []
     known = _cache.get(match_id)
     if not known or known[:2] != (count, last):
+        gametype = con.execute("SELECT s.gametype FROM matches m JOIN stage s ON s.id=m.stage_id WHERE m.id=?",
+                               (match_id,)).fetchone()[0]
         lines = [r["text"] for r in con.execute(
             "SELECT text FROM raw_line WHERE match_id=? ORDER BY id", (match_id,))]
-        known = _cache[match_id] = (count, last, gamelog.analyse(lines))
+        known = _cache[match_id] = (count, last, gamelog.analyse(lines, gametype))
     return known[2]
 
 
@@ -50,6 +53,9 @@ def conclude(con, m):
     attempt, result = result_of(con, m)
     if not attempt or not attempt.complete:
         return False
+    planned = con.execute("SELECT gametype FROM stage WHERE id=?", (m["stage_id"],)).fetchone()[0]
+    if attempt.gametype != planned:
+        result.problems.insert(0, f"The server played {attempt.gametype.upper()}, but this match is {planned.upper()}.")
     if result.problems:
         note = " ".join(result.problems)
         if m["state"] != "problem" or m["note"] != note:
@@ -155,13 +161,19 @@ def assign_lines(con, server_id, lines):
 
 
 def recheck_problems():
-    """Linking a device or adding a substitute can solve a problem without further action."""
+    """Finish matches whose log is complete but that have no result yet.
+
+    Linking a device or adding a substitute can solve a problem, and an app update can fix how a log is read.
+    """
     with db.read() as con:
-        waiting = con.execute("SELECT 1 FROM matches WHERE state='problem'").fetchone()
+        waiting = [m["id"] for m in con.execute("SELECT * FROM matches WHERE state IN ('live','problem')").fetchall()
+                   if (attempt := gamelog.chosen(attempts_of(con, m["id"]))) and attempt.complete]
     if waiting:
         with db.write() as con:
-            for m in con.execute("SELECT * FROM matches WHERE state='problem'").fetchall():
-                conclude(con, m)
+            for match_id in waiting:
+                m = con.execute("SELECT * FROM matches WHERE id=? AND state IN ('live','problem')", (match_id,)).fetchone()
+                if m:
+                    conclude(con, m)
 
 
 # ---------- RCON ----------
@@ -190,8 +202,22 @@ def needs_status(con, server_id):
                            (key,)).fetchone() for key, _, _ in slots.values())
 
 
+def wait_for_map(args, game_name):
+    running = ""
+    for _ in range(12):
+        time.sleep(2.5)
+        try:
+            running = rcon.status(*args, tries=1)[0]
+        except rcon.RconError:
+            continue  # a server that is loading a map does not answer
+        if running.lower() == game_name.lower():
+            return
+    raise rcon.RconError(f"the map did not change to {game_name} (now: {running or 'unknown'}). "
+                         "Check the map name in Settings")
+
+
 def set_up(m, server, address):
-    """Set password and map of a match server, then mark the match as ready."""
+    """Set password, game type, map and mode of a match server, then mark the match as ready."""
     job = setup.get(m["id"])
     if not job or job["password"] != m["password"] or job["server"] != server["id"]:
         job = setup[m["id"]] = dict(password=m["password"], server=server["id"], next=0, message="Setting up the server…")
@@ -199,28 +225,30 @@ def set_up(m, server, address):
         return
     args = address, server["port"], server["rcon_password"]
     try:
-        rcon.status(*args)
-        rcon.pause()
+        _, players = rcon.status(*args)
+        # The new password first, so that nobody can come back with the old one.
         rcon.send(*args, f'set g_password "{m["password"]}"')
-        rcon.pause()
+        if m["kick"] == "1" and players:
+            # Without this the server blocks removed players for a while, also from their next match.
+            rcon.send(*args, "set sv_kickBanTime 0")
+            for p in players:
+                rcon.send(*args, f"clientkick {p['slot']}")
+        rcon.send(*args, f'set g_gametype "{m["gametype"]}"')
         try:
-            rcon.send(*args, f"map {m['game_name']}")
+            rcon.send(*args, f"map {m['game_name']}", tries=1)
         except rcon.RconError:
-            pass  # a server that is loading a map may not answer
+            pass  # see wait_for_map
         job["message"] = "The server is loading the map…"
-        running = ""
-        for _ in range(12):
-            time.sleep(2.5)
-            try:
-                running = rcon.status(*args)[0]
-            except rcon.RconError:
-                continue
-            if running.lower() == m["game_name"].lower():
-                break
-        else:
-            raise rcon.RconError(f"the map did not change to {m['game_name']} (now: {running or 'unknown'}). "
-                                 "Check the map name in Settings")
-        rcon.pause()
+        wait_for_map(args, m["game_name"])
+        # zPAM refuses a mode that does not fit the running game type, so the mode is set after the map has
+        # loaded. zPAM then waits 3 seconds and loads the map again.
+        if m["mode"] and f'"{m["mode"]}' not in rcon.send(*args, "pam_mode"):
+            job["message"] = f"The server is changing to mode {m['mode']}…"
+            rcon.send(*args, f'set pam_mode "{m["mode"]}"')
+            time.sleep(5)
+            wait_for_map(args, m["game_name"])
+            if f'"{m["mode"]}' not in rcon.send(*args, "pam_mode"):
+                raise rcon.RconError(f"zPAM did not accept the mode {m['mode']}. Check it in Settings")
         if m["password"] not in rcon.send(*args, "g_password"):
             raise rcon.RconError("the match password was not accepted")
         with db.write() as con:
@@ -232,13 +260,57 @@ def set_up(m, server, address):
         job["next"] = time.time() + 15
 
 
+def score_tick(host):
+    """CTF: read the players' scores from every server with a running match. See gamelog for the reason."""
+    with db.read() as con:
+        address = host(con)
+        running = con.execute(
+            "SELECT m.id match_id, v.* FROM matches m JOIN stage s ON s.id=m.stage_id JOIN server v ON v.id=m.server_id "
+            "WHERE s.state='open' AND s.gametype='ctf' AND m.state IN ('ready','live') "
+            "AND v.rcon_password<>'' AND v.log_path<>''").fetchall()
+    for v in running:
+        try:
+            _, players = rcon.status(v["address"] or address, v["port"], v["rcon_password"], tries=1)
+        except rcon.RconError as error:
+            rcon_status[v["id"]] = f"RCON: {error}."
+            continue
+        rcon_status[v["id"]] = "RCON works."
+        # First take in every kill that these scores already contain.
+        while read_log(v["id"]):
+            pass
+        store_scores(v["id"], v["match_id"], players)
+
+
+def store_scores(server_id, match_id, players):
+    slots = connected.get(server_id, {})
+    with db.write() as con:
+        if not con.execute("SELECT 1 FROM matches WHERE id=? AND state IN ('ready','live')", (match_id,)).fetchone():
+            return
+        scores = {}
+        for p in players:
+            key, guid, _ = slots.get(p["slot"], (None, None, None))
+            if key is None or guid not in ("", "0", p["guid"]):  # for example after a restart of the app
+                row = con.execute("SELECT hwid FROM device WHERE ip=? ORDER BY seen DESC", (p["ip"],)).fetchone()
+                key = row["hwid"] if row else None
+            if key:
+                scores[key] = p["score"]
+        line = gamelog.score_line(scores)
+        # A change must be confirmed by equal readings after it; more than three equal ones add nothing.
+        last = _last_scores.get(match_id, [])
+        if scores and last != [line] * 3:
+            store_lines(con, server_id, match_id, [line])
+            _last_scores[match_id] = [*last, line][-3:]
+
+
 def rcon_tick(host):
     """host: function that returns the address of this PC."""
     with db.read() as con:
         address = host(con)
         servers = {s["id"]: s for s in con.execute("SELECT * FROM server WHERE rcon_password<>''")}
-        jobs = con.execute("SELECT m.*, mp.game_name FROM matches m JOIN stage s ON s.id=m.stage_id "
-                           "JOIN maps mp ON mp.id=s.map_id WHERE m.state='preparing' AND s.state='open'").fetchall()
+        jobs = con.execute("SELECT m.*, mp.game_name, s.gametype, coalesce(x.value,'') mode, "
+                           "(SELECT value FROM setting WHERE name='kick_others') kick FROM matches m JOIN stage s ON s.id=m.stage_id "
+                           "JOIN maps mp ON mp.id=s.map_id LEFT JOIN setting x ON x.name='mode_'||s.gametype "
+                           "WHERE m.state='preparing' AND s.state='open'").fetchall()
         ask = [s for i, s in servers.items() if time.time() >= _next_status.get(i, 0) and needs_status(con, i)]
     work = [threading.Thread(target=set_up, args=(m, servers[m["server_id"]], servers[m["server_id"]]["address"] or address))
             for m in jobs if m["server_id"] in servers]
@@ -249,7 +321,7 @@ def rcon_tick(host):
         if any(m["server_id"] == s["id"] for m in jobs):
             continue
         try:
-            _, players = rcon.status(s["address"] or address, s["port"], s["rcon_password"])
+            _, players = rcon.status(s["address"] or address, s["port"], s["rcon_password"], tries=1)
             rcon_status[s["id"]] = "RCON works."
             link_devices(s["id"], players)
         except rcon.RconError as error:
@@ -280,7 +352,7 @@ def start(host):
             except Exception:  # keep going: one bad read must not stop the party
                 log.exception("Background task failed; trying again")
 
-    for work in (log_tick, lambda: rcon_tick(host)):
+    for work in (log_tick, lambda: rcon_tick(host), lambda: score_tick(host)):
         threading.Thread(target=loop, args=(work,), daemon=True).start()
     return stop.set
 
@@ -289,6 +361,7 @@ def forget(con, match_id):
     """Release the lines of a match, for a replay."""
     con.execute("DELETE FROM raw_line WHERE match_id=?", (match_id,))
     _cache.pop(match_id, None)
+    _last_scores.pop(match_id, None)
     setup.pop(match_id, None)
 
 

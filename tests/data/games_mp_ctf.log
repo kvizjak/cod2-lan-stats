@@ -1,0 +1,99 @@
+  0:00 ------------------------------------------------------------
+  0:00 InitGame: \_match_info\-\_match_score\-\_match_team1\-\_match_team2\-\_zpam\4.13\g_antilag\0\g_gametype\sd\gamename\Call of Duty 2\mapname\mp_toujane_fix\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  0:00 LogInfo;2;zpam413;sd;mp_toujane_fix;comp_mr10;;100
+  0:13 ShutdownGame:
+  0:13 ------------------------------------------------------------
+  0:00 ------------------------------------------------------------
+  0:00 InitGame: \_match_info\-\_match_score\-\_match_team1\-\_match_team2\-\_zpam\4.13\g_antilag\0\g_gametype\sd\gamename\Call of Duty 2\mapname\mp_toujane_fix\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  0:00 LogInfo;2;zpam413;sd;mp_toujane_fix;comp_mr10;;100
+  0:47 ------------------------------------------------------------
+  0:47 InitGame: \_match_info\Round 0 | MR10 Ready-up\_match_score\-\_match_team1\-\_match_team2\-\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_toujane_fix\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  0:47 LogInfo;2;zpam413;ctf;mp_toujane_fix;comp;;47821
+  1:39 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;99831
+  1:44 Team;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;;11111111111111111111111111111111;104814
+  3:06 Connected;-200000002;1;dado;;22222222222222222222222222222222;186324
+  3:14 Team;-200000002;1;dado;allies;;22222222222222222222222222222222;194574
+  4:09 ReadyupDone;
+  4:19 ShutdownGame:
+  4:19 ------------------------------------------------------------
+  4:19 ------------------------------------------------------------
+  4:19 InitGame: \_match_info\Ready-up\_match_score\-\_match_team1\CERJENEBOJSEVIZ\_match_team2\dado\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_toujane_fix\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  4:19 Connected;-200000002;1;dado;;22222222222222222222222222222222;259785
+  4:19 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;259785
+  4:51 Kill;-200000002;1;dado;allies;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;luger_mp;112;MOD_HEAD_SHOT;head;100;;22222222222222222222222222222222;;11111111111111111111111111111111;47;291762
+  4:51 Weapon;1000000001;0;CERJENEBOJSEVIZ;frag_grenade_british_mp
+  7:08 ShutdownGame:
+  7:08 ------------------------------------------------------------
+  1:04 ------------------------------------------------------------
+  1:04 InitGame: \_match_info\Round 0 | MR10 Ready-up\_match_score\-\_match_team1\-\_match_team2\-\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  1:04 LogInfo;2;zpam413;ctf;mp_cerje;comp;;64981
+  1:25 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;85311
+  1:41 Connected;-200000002;1;dado;;22222222222222222222222222222222;101745
+  2:46 ShutdownGame:
+  2:46 ------------------------------------------------------------
+  2:46 ------------------------------------------------------------
+  2:46 InitGame: \_match_info\Ready-up\_match_score\-\_match_team1\-\_match_team2\-\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  2:46 LogInfo;2;zpam413;ctf;mp_cerje;comp_10min;;166195
+  2:50 Connected;-200000002;1;dado;;22222222222222222222222222222222;170850
+  2:50 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;170982
+  3:07 Team;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;;11111111111111111111111111111111;187746
+  3:11 Team;-200000002;1;dado;allies;;22222222222222222222222222222222;191805
+  3:17 ReadyupDone;
+  3:27 ShutdownGame:
+  3:27 ------------------------------------------------------------
+  3:27 ------------------------------------------------------------
+  3:27 InitGame: \_match_info\Ready-up\_match_score\-\_match_team1\dado\_match_team2\CERJENEBOJSEVIZ\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  3:27 Connected;-200000002;1;dado;;22222222222222222222222222222222;207879
+  3:27 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;207879
+  4:20 Kill;-200000002;1;dado;allies;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;kar98k_mp;135;MOD_RIFLE_BULLET;torso_lower;100;;22222222222222222222222222222222;;11111111111111111111111111111111;227;260448
+  6:04 Kill;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;-200000002;1;dado;allies;m1carbine_mp;135;MOD_HEAD_SHOT;head;100;;11111111111111111111111111111111;;22222222222222222222222222222222;573;364266
+  6:07 Weapon;-200000002;1;dado;frag_grenade_german_mp
+  7:11 Kill;-200000002;1;dado;allies;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;kar98k_mp;135;MOD_RIFLE_BULLET;right_arm_upper;100;;22222222222222222222222222222222;;11111111111111111111111111111111;1899;431751
+  8:05 Weapon;1000000001;0;CERJENEBOJSEVIZ;luger_mp
+  8:11 Weapon;1000000001;0;CERJENEBOJSEVIZ;colt_mp
+  8:18 Weapon;1000000001;0;CERJENEBOJSEVIZ;frag_grenade_american_mp
+  8:19 Weapon;1000000001;0;CERJENEBOJSEVIZ;m1carbine_mp
+  8:22 Damage;-200000002;1;dado;allies;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;m1carbine_mp;90;MOD_PISTOL_BULLET;left_arm_upper;90;;22222222222222222222222222222222;;11111111111111111111111111111111;812;502206
+  8:23 Kill;-200000002;1;dado;allies;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;axis;m1carbine_mp;45;MOD_PISTOL_BULLET;left_leg_upper;10;;22222222222222222222222222222222;;11111111111111111111111111111111;785;503130
+  8:35 HalfTime;
+  8:35 ShutdownGame:
+  8:35 ------------------------------------------------------------
+  8:35 ------------------------------------------------------------
+  8:35 InitGame: \_match_info\-\_match_score\1:2\_match_team1\dado\_match_team2\CERJENEBOJSEVIZ\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  8:35 Connected;-200000002;1;dado;;22222222222222222222222222222222;515574
+  8:35 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;515574
+  8:42 ReadyupDone;
+  8:52 ShutdownGame:
+  8:52 ------------------------------------------------------------
+  8:52 ------------------------------------------------------------
+  8:52 InitGame: \_match_info\Ready-up\_match_score\1:2\_match_team1\dado\_match_team2\CERJENEBOJSEVIZ\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+  8:53 Connected;-200000002;1;dado;;22222222222222222222222222222222;533166
+  8:53 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;533166
+  9:32 Damage;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;45;MOD_PISTOL_BULLET;right_leg_upper;45;;11111111111111111111111111111111;;22222222222222222222222222222222;380;572766
+  9:32 Damage;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;45;MOD_PISTOL_BULLET;right_leg_upper;45;;11111111111111111111111111111111;;22222222222222222222222222222222;394;572997
+  9:33 Kill;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;134;MOD_HEAD_SHOT;head;10;;11111111111111111111111111111111;;22222222222222222222222222222222;409;573261
+  9:58 Damage;-200000002;1;dado;axis;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;greasegun_mp;22;MOD_PISTOL_BULLET;torso_lower;22;;22222222222222222222222222222222;;11111111111111111111111111111111;1650;598407
+  9:58 Damage;-200000002;1;dado;axis;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;greasegun_mp;23;MOD_PISTOL_BULLET;torso_lower;23;;22222222222222222222222222222222;;11111111111111111111111111111111;1629;598638
+  9:59 Damage;-200000002;1;dado;axis;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;greasegun_mp;27;MOD_PISTOL_BULLET;torso_lower;27;;22222222222222222222222222222222;;11111111111111111111111111111111;1497;599496
+  9:59 Damage;-200000002;1;dado;axis;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;greasegun_mp;27;MOD_PISTOL_BULLET;right_arm_upper;27;;22222222222222222222222222222222;;11111111111111111111111111111111;1493;599628
+  9:59 Kill;-200000002;1;dado;axis;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;greasegun_mp;27;MOD_PISTOL_BULLET;torso_upper;1;;22222222222222222222222222222222;;11111111111111111111111111111111;1493;599727
+ 10:22 Damage;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;45;MOD_PISTOL_BULLET;right_leg_upper;45;;11111111111111111111111111111111;;22222222222222222222222222222222;527;622926
+ 10:23 Damage;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;45;MOD_PISTOL_BULLET;left_arm_upper;45;;11111111111111111111111111111111;;22222222222222222222222222222222;489;623322
+ 10:23 Kill;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;allies;-200000002;1;dado;axis;mp40_mp;45;MOD_PISTOL_BULLET;torso_upper;10;;11111111111111111111111111111111;;22222222222222222222222222222222;375;623916
+ 14:04 StatsStart;2;ctf;mp_cerje;2;1;CERJENEBOJSEVIZ;dado;0;;844554
+ 14:04 StatsHeader;name;team;connected;guid;uuid;hwid;score;kills;deaths;assists;hits;damage_dealt;headshots;grenades;plants;defuses;entry_kills;entry_deaths;trade_kills;traded_deaths;aces;multi_kills_2;multi_kills_3;multi_kills_4;multi_kills_5;kills_smg;kills_assault;kills_rifle;kills_scope;kills_shotgun;kills_secondary;kills_grenade;kills_knife;kills_other;clutches_won_1v1;clutches_attempts_1v1;clutches_won_1v2;clutches_attempts_1v2;clutches_won_1v3;clutches_attempts_1v3;clutches_won_1v4;clutches_attempts_1v4;clutches_won_1v5;clutches_attempts_1v5
+ 14:04 PlayerStats;dado;axis;1;-200000002;;22222222222222222222222222222222;0;3;4;0;0;300;2;0;0;0;0;0;0;0;0;0;0;0;0;2;0;1;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0
+ 14:04 PlayerStats;^6CERJE^3NEBOJSE^2VIZ;allies;1;1000000001;;11111111111111111111111111111111;0;4;3;0;0;400;0;0;0;0;0;0;0;0;0;0;0;0;0;1;0;3;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0
+ 14:04 StatsEnd;2
+ 14:04 MatchEnd;
+ 14:04 ShutdownGame:
+ 14:04 ------------------------------------------------------------
+ 14:04 ------------------------------------------------------------
+ 14:04 InitGame: \_match_info\-\_match_score\1:2\_match_team1\dado\_match_team2\CERJENEBOJSEVIZ\_zpam\4.13\g_antilag\1\g_gametype\ctf\gamename\Call of Duty 2\mapname\mp_cerje\protocol\120\shortversion\1.4.6.8\sv_allowAnonymous\0\sv_floodProtect\1\sv_hostname\Cerje\sv_maxclients\10\sv_maxPing\0\sv_maxRate\25000\sv_minPing\0\sv_privateClients\0\sv_punkbuster\0\sv_pure\1\sv_voice\0
+ 14:04 LogInfo;2;zpam413;ctf;mp_cerje;comp_10min;;844654
+ 14:04 Connected;-200000002;1;dado;;22222222222222222222222222222222;844887
+ 14:04 Connected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;844887
+ 16:18 Disconnected;1000000001;0;^6CERJE^3NEBOJSE^2VIZ;;11111111111111111111111111111111;978768
+ 16:45 Disconnected;-200000002;1;dado;;22222222222222222222222222222222;1005399
+ 17:01 ShutdownGame:
+ 17:01 ------------------------------------------------------------

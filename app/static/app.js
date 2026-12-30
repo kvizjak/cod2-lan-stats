@@ -58,6 +58,23 @@ document.addEventListener('change', (event) => {
   if (event.target.form?.matches('[data-autosave]')) autosave(event.target);
 });
 
+// Schedule page: show how long the chosen round robins take.
+const plan = document.querySelector('[data-estimate]');
+if (plan) {
+  const show = () => {
+    let stages = 0;
+    let minutes = 0;
+    for (const select of plan.querySelectorAll('select')) {
+      const count = plan.dataset.estimate * select.value;
+      stages += count;
+      minutes += count * select.dataset.minutes;
+    }
+    plan.querySelector('output').textContent = `${stages} stages, about ${(minutes / 60).toFixed(1)} hours.`;
+  };
+  plan.addEventListener('change', show);
+  show();
+}
+
 const main = document.querySelector('main[data-refresh]');
 if (main) {
   const offline = document.getElementById('offline');

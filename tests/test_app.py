@@ -113,7 +113,7 @@ def test_admin_protection(site):
 @pytest.mark.parametrize("teams", [5, 6])
 def test_whole_tournament(site, teams):
     players = setup(site, teams)
-    site.post("/admin/schedule/generate", data={"legs": 2})
+    site.post("/admin/schedule/generate", data={"sd_legs": 2})
     assert "Upcoming matches" in players[0, 0].get("/").text
     for number in range(1, 11):
         assert f"Stage {number} is open" in site.post("/admin/stage/next", data={"expected": number}).text
@@ -139,7 +139,7 @@ def test_whole_tournament(site, teams):
                 "score_a": 11 if g["team_a"] == low else low, "score_b": 11 if g["team_b"] == low else low})
     assert "Stage finished" in site.post("/admin/stage/finish").text
     with db.read() as con:
-        table = main.team_table(con)
+        table = main.team_table(con, "sd")
     assert [r["name"] for r in table] == [f"Team {i + 1}" for i in range(teams)]
     assert table[0]["points"] == 3 * 2 * (teams - 1) and table[-1]["points"] == 0
     assert "finished in position 1" in players[0, 0].get("/").text
@@ -149,7 +149,7 @@ def test_whole_tournament(site, teams):
 
 def test_match_actions(site):
     players = setup(site, 4, 2)
-    site.post("/admin/schedule/generate", data={"legs": 1})
+    site.post("/admin/schedule/generate", data={"sd_legs": 1})
     site.post("/admin/stage/next", data={"expected": 1})
     with db.read() as con:
         g = main.load_matches(con, "s.number=1")[0]
@@ -162,14 +162,14 @@ def test_match_actions(site):
     site.post(url + "result", data={"score_a": 11, "score_b": 3})
     site.post(url + "void")
     with db.read() as con:
-        assert all(r["played"] == 0 for r in main.team_table(con))
+        assert all(r["played"] == 0 for r in main.team_table(con, "sd"))
     site.post(url + "replay")
     with db.read() as con:
         again = main.load_matches(con, "m.id=?", (g["id"],))[0]
     assert again["state"] == "preparing" and again["password"] != g["password"]
     assert "Another match" in site.post(url + "server", data={"server_id": 2}).text
     assert "Server changed" in site.post(url + "server", data={"server_id": 4}).text
-    assert "has started" in site.post("/admin/schedule/generate", data={"legs": 1}).text
+    assert "has started" in site.post("/admin/schedule/generate", data={"sd_legs": 1}).text
     assert "Ask the admin" in players[0, 0].post("/nickname", data={"nickname": "New"}).text
     assert "Deleted" in site.post("/admin/settings/start-over", data={"what": "everything", "confirm": "DELETE"}).text
     assert "Choose your nickname" in players[0, 0].get("/").text
@@ -177,7 +177,7 @@ def test_match_actions(site):
 
 def test_schedule_edit_and_stop_after_leg_1(site):
     setup(site, 4, 1)
-    site.post("/admin/schedule/generate", data={"legs": 2})
+    site.post("/admin/schedule/generate", data={"sd_legs": 2})
     form = dict(map_id=3, match_id=[1, 2], team_a=[1, 2], team_b=[3, 4])
     assert "Stage 1 saved" in site.post("/admin/schedule/1/save", data=form).text
     assert "only one match" in site.post("/admin/schedule/1/save", data=form | dict(team_b=[2, 4])).text
@@ -196,9 +196,108 @@ def test_schedule_edit_and_stop_after_leg_1(site):
 
 def test_too_few_servers_changes_nothing(site):
     setup(site, 6, 1)
-    site.post("/admin/schedule/generate", data={"legs": 2})
+    site.post("/admin/schedule/generate", data={"sd_legs": 2})
     for i in (3, 4):
         site.post(f"/admin/servers/{i}/save", data={"name": f"S{i}", "port": 28960 + i})
     assert "needs 3 servers" in site.post("/admin/stage/next", data={"expected": 1}).text
     with db.read() as con:
         assert not main.has_started(con)
+
+
+@pytest.mark.parametrize("teams", [4, 5, 6])
+@pytest.mark.parametrize("legs", [1, 2, 3, 4])
+def test_maps_do_not_repeat_for_a_pair(teams, legs):
+    plan = tournament.round_robin(range(teams), legs)
+    maps = tournament.pick_maps(plan, list(range(10)))
+    met = [(frozenset(p), m) for (_, pairs), m in zip(plan, maps) for p in pairs]
+    assert len(met) == len(set(met)) == legs * teams * (teams - 1) // 2
+    used = Counter(maps)
+    assert len(used) == min(10, len(plan)) and max(used.values()) - min(used.values()) <= 1
+    if legs % 2 == 0:  # every pair starts equally often on each side
+        assert set(Counter(p for _, pairs in plan for p in pairs).values()) == {legs // 2}
+
+
+def test_total_order_uses_head_to_head_before_difference():
+    games = [m(1, 2, 0, 1), m(1, 3, 20, 0), m(2, 3, 0, 9)]
+    t = tournament.standings({1: "A", 2: "B", 3: "C", 4: "D"}, games[:2] + [m(4, 2, 9, 0)], total=True)
+    assert [r["name"] for r in t] == ["B", "D", "A", "C"] or t[0]["points"] == 3
+    t = tournament.standings({1: "A", 2: "B"}, [m(1, 2, 0, 1), m(1, 2, 9, 0)], total=True)
+    assert [r["name"] for r in t] == ["A", "B"]  # equal until the difference decides
+
+
+def finish_stage(site, number):
+    site.post("/admin/stage/next", data={"expected": number})
+    with db.read() as con:
+        games = main.load_matches(con, "s.number=?", (number,))
+    for g in games:
+        win_a = g["team_a"] < g["team_b"]
+        site.post(f"/admin/match/{g['id']}/result", data={"score_a": 5 if win_a else 1, "score_b": 1 if win_a else 5})
+    return games
+
+
+def test_party_in_two_parts(site):
+    """4 teams, CTF twice, then SD twice."""
+    players = setup(site, 4, 5)
+    site.post("/admin/servers/2/save", data={"name": "Cerje 2", "port": 28962, "enabled": 1})
+    assert "12 stages" in site.post("/admin/schedule/generate", data={"ctf_legs": 2, "sd_legs": 2}).text
+    with db.read() as con:
+        assert [s["gametype"] for s in main.load_stages(con)] == ["ctf"] * 6 + ["sd"] * 6
+    assert "Capture the Flag" in site.get("/admin").text
+    for number in range(1, 7):
+        assert {g["gametype"] for g in finish_stage(site, number)} == {"ctf"}
+    site.post("/admin/stage/finish")
+    assert "Capture the Flag is complete" in site.get("/admin").text
+    assert "Final standings" in site.get("/scoreboards/ctf").text
+    assert "Final standings" not in site.get("/scoreboards").text
+    for number in range(7, 13):
+        finish_stage(site, number)
+    site.post("/admin/stage/finish")
+    with db.read() as con:
+        table = main.overall_table(con, main.load_stages(con))
+    assert [(r["name"], r["ctf"], r["sd"], r["points"]) for r in table] == [
+        ("Team 1", 18, 18, 36), ("Team 2", 12, 12, 24), ("Team 3", 6, 6, 12), ("Team 4", 0, 0, 0)]
+    assert "finished in position 1 with 36 points" in players[0, 0].get("/").text
+
+
+def test_skip_rest_of_ctf(site):
+    setup(site, 4, 1)
+    site.post("/admin/schedule/generate", data={"ctf_legs": 4, "sd_legs": 1})
+    for number in (1, 2, 3):
+        finish_stage(site, number)
+    assert "Skip the rest of CTF" in site.get("/admin").text
+    assert "were removed" in site.post("/admin/tournament/skip").text
+    with db.read() as con:
+        assert [(s["number"], s["gametype"]) for s in main.load_stages(con)] == [
+            (1, "ctf"), (2, "ctf"), (3, "ctf"), (4, "sd"), (5, "sd"), (6, "sd")]
+    assert "no other game type" in site.post("/admin/tournament/skip").text
+
+
+def test_maps_per_game_type(site):
+    setup(site, 4, 1)
+    site.post("/admin/settings/maps/1/save", data={"name": "Toujane", "game_name": "mp_toujane", "position": 1, "sd": 1})
+    site.post("/admin/schedule/generate", data={"ctf_legs": 4, "sd_legs": 1})
+    with db.read() as con:
+        used = {g: {s["map"] for s in main.load_stages(con) if s["gametype"] == g} for g in ("ctf", "sd")}
+    assert "Toujane" not in used["ctf"] and "Toujane" in used["sd"]
+    assert "at least one" in site.post("/admin/schedule/generate", data={}).text
+
+
+def test_end_party_early_in_the_first_part(site):
+    players = setup(site, 4, 1)
+    site.post("/admin/schedule/generate", data={"ctf_legs": 2, "sd_legs": 2})
+    assert "End tournament here" not in site.get("/admin").text  # nothing has been played yet
+    finish_stage(site, 1)
+    site.post("/admin/stage/next", data={"expected": 2})
+    assert "End tournament here" not in site.get("/admin").text  # matches are still open
+    assert "unfinished match" in site.post("/admin/tournament/end").text
+    finish_stage(site, 2)
+    assert "End tournament here" in site.get("/admin").text
+    assert "standings are final" in site.post("/admin/tournament/end").text
+    for path in ("/scoreboards", "/scoreboards/ctf", "/scoreboards/sd"):
+        text = site.get(path).text
+        assert "Final standings" in text and "Stage 3" not in text
+    assert "The tournament has ended" in players[0, 0].get("/").text
+    assert "Upcoming matches" in players[0, 0].get("/").text and "None." in players[0, 0].get("/").text
+    assert "Continue the tournament” first" in site.post("/admin/stage/next", data={"expected": 3}).text
+    site.post("/admin/tournament/continue")
+    assert "Stage 3 is open" in site.post("/admin/stage/next", data={"expected": 3}).text

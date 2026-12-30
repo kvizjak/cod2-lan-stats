@@ -3,7 +3,7 @@
 {% block title %}Live{% endblock %}
 {% block refresh %}data-refresh{% endblock %}
 {% block main %}
-<div class="pagehead"><h1>{% if over %}Tournament ended{% elif current %}Stage {{ current.number }} · {{ current.map }}{% else %}Live{% endif %}</h1>
+<div class="pagehead"><h1>{% if over %}Tournament ended{% elif current %}Stage {{ current.number }} · {{ current.gametype|upper }} · {{ current.map }}{% else %}Live{% endif %}</h1>
 {% if current %}<p>Opened at {{ current.opened|clock }}</p>{% endif %}</div>
 
 {% if not stages %}
@@ -26,7 +26,10 @@
     {% if m.automatic %}<p class="note">{{ m.setup or 'The app will set up this server in a moment.' }}</p>
     <details {{ 'open' if m.setup and 'failed' in m.setup }}><summary>Set up by hand</summary>{% endif %}
     <p>In the <strong>{{ m.server }}</strong> server window, enter these commands. Then mark the server ready.</p>
+    {{ copy('set g_gametype "' ~ m.gametype ~ '"') }}
     {{ copy('set g_password "' ~ m.password ~ '"') }}{{ copy('map ' ~ m.game_name) }}
+    {% if m.mode %}<p>When the map has loaded, set the mode. zPAM then loads the map once more.</p>
+    {{ copy('set pam_mode "' ~ m.mode ~ '"') }}{% endif %}
     <p class="quiet">Make sure that players from the previous match have left.</p>
     <form method="post" action="/admin/match/{{ m.id }}/ready"><button {% if not m.automatic %}class="main"{% endif %}>Server is ready</button></form>
     {% if m.automatic %}</details>{% endif %}
@@ -78,22 +81,25 @@
 {% elif current and not current.done %}
   <p class="quiet">Save all results of this stage to continue.</p>
 {% else %}
-  {% if next_stage and last_done and next_stage.leg != last_done.leg and not current %}
-  <p class="note">Leg {{ last_done.leg }} is complete. Leg {{ next_stage.leg }} would finish at about {{ (timing.legs|last).finish|clock }}. If that is too late, end the tournament here; the standings are fair.</p>{% endif %}
+  {% if next_stage and last_done and not current and next_stage.gametype != last_done.gametype %}
+  <p class="note">{{ gametypes[last_done.gametype] }} is complete. Next is {{ gametypes[next_stage.gametype] }}, which would finish at about {{ timing.end|clock }}.</p>
+  {% elif next_stage and last_done and not current and next_stage.leg != last_done.leg %}
+  <p class="note">Leg {{ last_done.leg }} is complete. Everything would finish at about {{ timing.end|clock }}. If that is too late, stop here; the standings are fair.</p>{% endif %}
   <div class="row">
   {% if next_stage %}
   <form method="post" action="/admin/stage/next"><input type="hidden" name="expected" value="{{ next_stage.number }}"><button class="main">{% if current %}Finish stage {{ current.number }} and open stage {{ next_stage.number }}{% else %}Open stage {{ next_stage.number }}{% endif %}</button></form>{% endif %}
   {% if current %}<form method="post" action="/admin/stage/finish"><button {% if not next_stage %}class="main"{% endif %}>Finish stage {{ current.number }}{% if next_stage %} only{% endif %}</button></form>{% endif %}
   {% if next_stage and (current or last_done) %}<form method="post" action="/admin/tournament/end" data-confirm="End the tournament now? You can continue it later."><button>End tournament here</button></form>{% endif %}
+  {% if can_skip %}<form method="post" action="/admin/tournament/skip" data-confirm="Remove all remaining {{ gametypes[next_stage.gametype] }} stages and continue with the next game? This cannot be undone."><button>Skip the rest of {{ next_stage.gametype|upper }}</button></form>{% endif %}
   </div>
-  {% if next_stage %}<p class="quiet">Next: {{ next_stage.map }}. {% for m in next_stage.matches %}{{ m.name_a }} – {{ m.name_b }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if next_stage %}<p class="quiet">Next: {{ gametypes[next_stage.gametype] }} on {{ next_stage.map }}. {% for m in next_stage.matches %}{{ m.name_a }} – {{ m.name_b }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% endif %}
 </section>
 
 {% if not over %}
 <section><h2>Time</h2>
-  <p>{{ timing.average }} minutes per stage ({{ 'average so far' if timing.measured else 'planned' }}).
-  {% for l in timing.legs %}{% if l.finish %}Leg {{ l.leg }} ends at about <strong>{{ l.finish|clock }}</strong>. {% endif %}{% endfor %}</p></section>
+  <p>{% for a in timing.average %}{{ gametypes[a.gametype] }}: {{ a.minutes }} minutes per stage ({{ 'average so far' if a.measured else 'planned' }}). {% endfor %}</p>
+  <p>{% for l in timing.legs if l.finish %}{{ l.gametype|upper }} leg {{ l.leg }} ends at about <strong>{{ l.finish|clock }}</strong>. {% endfor %}</p></section>
 {% endif %}
 {% endif %}
 {% endblock %}

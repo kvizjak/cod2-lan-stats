@@ -19,6 +19,15 @@ Keep the black window open during the party.
 3. **Live:** open stage 1. With RCON the app sets up each server. Otherwise enter the two commands shown in that server's window and select "Server is ready". Players see their connect command.
 4. Results are saved at the end of each map, or enter them by hand. Then open the next stage.
 
+## Two games: Capture the Flag and Search and Destroy
+
+- On **Schedule**, choose for each game: not played, or a single, double, triple or quadruple round robin. CTF is played first, then SD, with the same teams.
+- In **Settings**, choose which maps each game uses, the planned minutes per stage and the zPAM mode (`pam_mode`) for each game. The app sets the game type and mode when it prepares a server.
+- **Scoreboards** has a page for each game and one for the whole party. Team points are added together. A player's total score is the average of the two game scores.
+- zPAM does not write flags to its log. During a CTF match the app reads the players' scores over RCON every second or two and works out captures and returns from them. This needs a log file and an RCON password for each server, and the app must run during the match. An imported log contains no flags.
+- When a server is prepared for the next match, everyone is removed from it and joins again with the new connect command. The app sets `sv_kickBanTime` to 0 first, so nobody is blocked. You can switch this off in Settings.
+- If CTF takes too long, use **Skip the rest of CTF** on the Live page. The app saves a backup first.
+
 ## Data
 
 Everything is in the `data` folder. A backup is saved in `data\backups` after every stage. Copy that folder to another PC now and then.
