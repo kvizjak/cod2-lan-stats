@@ -306,6 +306,9 @@ def live_info(con, m):
     """What the log says about a running or finished match, for the admin page."""
     attempt, result = tracker.result_of(con, m)
     info = dict(score=None, warnings=[], playing=[], differences=[], round=None)
+    server, mode = tracker.running.get(m["server_id"]), db.get(con, f"mode_{m['gametype']}")
+    if mode and server and server["gametype"] == m["gametype"] and server["mode"] != mode:
+        info["warnings"].append(f"The server runs in mode {server['mode']}, but Settings say {mode}.")
     if not attempt:
         return info
     if not result.problems:

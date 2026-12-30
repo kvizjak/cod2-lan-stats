@@ -18,7 +18,7 @@ VIZ, DADO = "11111111111111111111111111111111", "2222222222222222222222222222222
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     monkeypatch.setattr(rcon, "GAP", 0)  # only FakeServer(limit=...) needs the real pauses
-    for d in (tracker.connected, tracker.log_status, tracker.rcon_status, tracker.setup, tracker._cache, tracker._next_status):
+    for d in (tracker.connected, tracker.log_status, tracker.rcon_status, tracker.setup, tracker.running, tracker._cache, tracker._next_status):
         d.clear()
 
 
@@ -271,7 +271,7 @@ class FakeServer(threading.Thread):
         elif command == "g_password":
             return f'"g_password" is: "{self.password}^7" default: "^7"'
         elif command == "pam_mode":
-            return f'"pam_mode" is: "{self.mode}^7" default: "^7"'
+            return f'"pam_mode" is: "{self.mode}^7" default: "comp_mr10^7"'
         return ""
 
     def run(self):
@@ -595,3 +595,26 @@ def test_a_lost_command_is_sent_again(monkeypatch):
     assert "map:" in rcon.send("127.0.0.1", fake.port, "secret99", "status")
     assert "comp_mr10" in rcon.send("127.0.0.1", fake.port, "secret99", "pam_mode", timeout=0.3)
     assert fake.ignored
+
+
+def test_default_is_not_the_current_value(monkeypatch):
+    """Dec 30: SD ran as MR12, because the reply to `pam_mode` also contains the default from server.cfg."""
+    monkeypatch.setattr(rcon, "send", lambda *_: '"pam_mode" is: "comp^7" default: "comp_mr10^7"')
+    assert not rcon.has_value("", 1, "", "pam_mode", "comp_mr10")
+    assert rcon.has_value("", 1, "", "pam_mode", "comp")
+    monkeypatch.setattr(rcon, "send", lambda *_: '"pam_mode" is:"comp_mr10^7" default:"comp^7"')
+    assert rcon.has_value("", 1, "", "pam_mode", "comp_mr10")
+    assert not rcon.has_value("", 1, "", "pam_mode", "comp")
+
+
+def test_wrong_mode_is_shown_to_the_admin(site, tmp_path):  # noqa: F811
+    path = open_match(site, tmp_path)
+    text = " 0:47 LogInfo;2;zpam413;sd;mp_toujane;{};;1\n"
+    path.write_text(text.format("comp"))
+    tracker.log_tick()
+    site.post("/admin/match/1/ready")
+    assert "The server runs in mode comp, but Settings say comp_mr10" in site.get("/admin").text
+    with open(path, "a") as f:
+        f.write(text.format("comp_mr10"))
+    tracker.log_tick()
+    assert "The server runs in mode" not in site.get("/admin").text

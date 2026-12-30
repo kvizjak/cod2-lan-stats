@@ -78,6 +78,16 @@ def parse_status(text):
     return (found[1] if found else ""), players
 
 
+def has_value(address, port, password, name, value):
+    """Is this the current value of a server setting?
+
+    The reply looks like: "pam_mode" is: "comp^7" default: "comp_mr10^7". The default must not be mistaken
+    for the current value.
+    """
+    current = send(address, port, password, name).split("default")[0]
+    return re.search(rf'"{re.escape(value)}(\^7)?"', current) is not None
+
+
 def status(address, port, password, tries=3):
     text = send(address, port, password, "status", tries=tries)
     game_map, players = parse_status(text)

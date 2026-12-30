@@ -12,6 +12,7 @@ TAIL = 64
 BLOCK = 1 << 20
 
 connected = {}     # server id -> {slot: (identity, guid, name)}
+running = {}       # server id -> dict(gametype, map, mode) from the last LogInfo line
 log_status = {}    # server id -> text shown on the Servers page
 rcon_status = {}   # server id -> text
 setup = {}         # match id -> dict(password, message, next)
@@ -75,6 +76,8 @@ def store_lines(con, server_id, match_id, lines):
 def remember_devices(con, lines, server_id=None):
     for line in lines:
         f = gamelog.fields(line)
+        if f[:1] == ["LogInfo"] and len(f) >= 6 and server_id is not None:
+            running[server_id] = dict(gametype=f[3], map=f[4], mode=f[5])
         who = gamelog.person(f) if f and f[0] in ("Connected", "Disconnected", "RoundPlayer") else None
         if not who:
             continue
@@ -242,14 +245,14 @@ def set_up(m, server, address):
         wait_for_map(args, m["game_name"])
         # zPAM refuses a mode that does not fit the running game type, so the mode is set after the map has
         # loaded. zPAM then waits 3 seconds and loads the map again.
-        if m["mode"] and f'"{m["mode"]}' not in rcon.send(*args, "pam_mode"):
+        if m["mode"] and not rcon.has_value(*args, "pam_mode", m["mode"]):
             job["message"] = f"The server is changing to mode {m['mode']}…"
             rcon.send(*args, f'set pam_mode "{m["mode"]}"')
             time.sleep(5)
             wait_for_map(args, m["game_name"])
-            if f'"{m["mode"]}' not in rcon.send(*args, "pam_mode"):
+            if not rcon.has_value(*args, "pam_mode", m["mode"]):
                 raise rcon.RconError(f"zPAM did not accept the mode {m['mode']}. Check it in Settings")
-        if m["password"] not in rcon.send(*args, "g_password"):
+        if not rcon.has_value(*args, "g_password", m["password"]):
             raise rcon.RconError("the match password was not accepted")
         with db.write() as con:
             con.execute("UPDATE matches SET state='ready' WHERE id=? AND state='preparing' AND password=?",
